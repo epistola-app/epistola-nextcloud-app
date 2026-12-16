@@ -1,0 +1,9 @@
+.DS_Store
+.idea/
+.vscode/
+/vendor/
+/node_modules/
+/js/
+/build/
+.php-cs-fixer.cache
+.phpunit.result.cache

@@ -1,0 +1,44 @@
+# Working on Epistola for Nextcloud
+
+A classic Nextcloud app (PHP, Vue) that creates documents with Epistola. App id
+`epistola`. It is in its design stage: no code yet.
+
+Read [`docs/adr/README.md`](docs/adr/README.md) before changing anything
+structural. Every material decision is recorded there, and ADRs are never
+silently rewritten: amend or supersede them, and update the index.
+
+## The rules this design rests on
+
+**Nextcloud stores no jobs.** The app keeps no job table and polls no job.
+Epistola holds the job and the cursor; the destination travels with the job,
+sealed (ADR 0003, 0004). A change that adds per-job state in Nextcloud reverses
+an ADR and needs a new one.
+
+**The destination is personal data.** The sealed `correlationId` hides a user id
+and a folder id from Epistola. Never log it unsealed, never put the user id in
+the clear into anything sent to Epistola, and never send `correlationId` to the
+browser.
+
+**Only this app collects under its Epistola application.** A second collector
+on the same application takes a share of the partitions, and those results never
+reach Nextcloud (ADR 0005). A result that does not unseal is not ours: count it,
+acknowledge it, drop it.
+
+**Acknowledge only what is handled.** The collector acknowledges up to the last
+result it wrote, or deliberately skipped. Everything after is delivered again.
+
+**Testing a wire format against your own reading of it proves nothing.** Test
+the Epistola client against the contract's mock server and conformance
+scenarios, not against hand-written stubs alone.
+
+## Conventions
+
+- **Conventional Commits.** The body says *why*, and records what turned out to
+  be wrong as readily as what was built.
+- **Update `CHANGELOG.md`** with every notable change.
+- **ADRs for material decisions**: product, architecture, security, reliability,
+  delivery. `Proposed` is a legitimate status for a design not yet built.
+- **Label what is inferred.** Nextcloud's ExApp and template documentation is
+  incomplete in places. Research notes say which claims were read in docs or
+  source and which were inferred, and `docs/open-questions.md` lists what still
+  has to be proven against a running Nextcloud.

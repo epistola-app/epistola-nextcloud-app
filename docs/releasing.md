@@ -3,6 +3,27 @@
 Releases are built, signed and published by CI (ADR 0011). A person decides
 when, and publishes a GitHub release; nobody builds a release by hand.
 
+## Where the secrets live
+
+Every secret a release needs is kept in 1Password, in the **Epistola** vault.
+Nothing else is the master copy: the GitHub secrets are set from these items,
+and no copy of the private key stays on anyone's disk.
+
+| 1Password item (vault Epistola) | What it is | Used for |
+| --- | --- | --- |
+| `Epistola Nextcloud app: signing key` (document) | `epistola.key`, the RSA 4096 private key of the app's certificate | signing every release, registering the app, the `APP_PRIVATE_KEY` secret |
+| `Epistola Nextcloud app: CSR` (document) | `epistola.csr`, the certificate signing request, `CN=epistola` | requesting and renewing the certificate |
+| `nextcloud epistola` (login) | the apps.nextcloud.com account that owns the app | the App Store's developer pages, creating the API token |
+| the App Store API token, once created | the token the release workflow publishes with | the `APPSTORE_TOKEN` secret |
+
+The certificate itself, `epistola.crt`, is public: Nextcloud publishes it at
+<https://github.com/nextcloud/app-certificate-requests/tree/master/epistola>,
+and the release workflow fetches it from there.
+
+Losing the signing key means a new certificate, and registering the app again
+deletes every release already on the App Store. If it leaks, request a new
+certificate at once: Nextcloud revokes the old one.
+
 ## Once: a certificate, the App Store, and two secrets
 
 The App Store and every Nextcloud that installs the app check its signatures
@@ -10,38 +31,52 @@ against a certificate Nextcloud issues for the app id `epistola`. Requesting it
 is for a person to do: Nextcloud's certificate repository requires each request
 to be signed off by its human author.
 
-1. **Request the certificate.** On the App Store, sign in and open
-   <https://apps.nextcloud.com/developer/apps/submit>. Enter the app id
-   `epistola` and choose **Generate key and CSR**: the private key is created in
-   your browser and downloaded as `epistola.key`, and the App Store opens the
-   request on <https://github.com/nextcloud/app-certificate-requests> for you.
-   Keep `epistola.key` secret, in a password manager: it signs every release,
-   and losing it means a new certificate and losing every published release.
+1. **Create the key and the request**, straight into 1Password. Done on
+   2026-12-16; repeat only to replace a lost or leaked key:
 
-   Alternatively, create the key and request yourself and open that pull
-   request with `git commit -s`:
+       d=$(mktemp -d) && openssl req -nodes -newkey rsa:4096 -keyout "$d/epistola.key" \
+         -out "$d/epistola.csr" -subj "/CN=epistola" 2>/dev/null \
+         && op document create "$d/epistola.key" --title "Epistola Nextcloud app: signing key" --vault Epistola \
+         && op document create "$d/epistola.csr" --title "Epistola Nextcloud app: CSR" --vault Epistola \
+         && cat "$d/epistola.csr" && rm "$d/epistola.key"
 
-       openssl req -nodes -newkey rsa:4096 -keyout epistola.key -out epistola.csr -subj "/CN=epistola"
+2. **Request the certificate.** Sign in to the App Store, open
+   <https://apps.nextcloud.com/developer/apps/submit>, enter the app id
+   `epistola` and paste the CSR. The App Store opens the request on
+   <https://github.com/nextcloud/app-certificate-requests> for you; follow it
+   there, and sign off any commit it asks for yourself.
 
-2. **Register the app** once the request is merged and
+3. **Register the app** once the request is merged and
    `epistola/epistola.crt` is in that repository:
    <https://apps.nextcloud.com/developer/apps/new?app_id=epistola> loads the
-   certificate; **Generate signature from private key in browser** signs the app
-   id with `epistola.key`.
+   certificate and asks for a signature over the app id. Make it with the key
+   from 1Password, without writing the key to disk:
 
-3. **Create an App Store API token** under your account on apps.nextcloud.com.
+       echo -n "epistola" | openssl dgst -sha512 \
+         -sign <(op document get "Epistola Nextcloud app: signing key" --vault Epistola) | openssl base64
 
-4. **Store the secrets.** In this repository's settings, create the environment
-   `appstore` and give it two secrets: `APP_PRIVATE_KEY`, the whole contents of
-   `epistola.key`, and `APPSTORE_TOKEN`. Add yourself as a required reviewer if a
-   release should wait for a second click.
+4. **Create an App Store API token** under the account on apps.nextcloud.com,
+   and store it in the Epistola vault.
+
+5. **Set the secrets** in this repository's environment `appstore`, from
+   1Password, so neither value is typed or shown:
+
+       gh api -X PUT repos/epistola-app/epistola-nextcloud-app/environments/appstore
+       op document get "Epistola Nextcloud app: signing key" --vault Epistola \
+         | gh secret set APP_PRIVATE_KEY --env appstore -R epistola-app/epistola-nextcloud-app
+       op read "op://Epistola/<token item>/credential" \
+         | gh secret set APPSTORE_TOKEN --env appstore -R epistola-app/epistola-nextcloud-app
+
+   Add a required reviewer to the environment if a release should wait for a
+   second click.
 
 The App Store's own instructions are the reference:
 <https://nextcloudappstore.readthedocs.io/en/latest/developer.html>.
 
 The certificate expires. The App Store then refuses new releases, so renew it
-before it runs out by asking in the certificate repository; the private key stays
-the same.
+before it runs out by asking in the certificate repository, with the CSR from
+1Password; the private key stays the same. After a renewal, register the app
+again (step 3).
 
 ## Every release
 

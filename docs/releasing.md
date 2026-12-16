@@ -83,8 +83,12 @@ again (step 3).
 1. Set the version in `appinfo/info.xml` and `package.json`; they must agree,
    and the package step fails when they do not.
 2. If a new Nextcloud major is out, test against it and raise `max-version`.
-3. Turn `## [Unreleased]` in `CHANGELOG.md` into the version and date.
-4. Merge that, then publish a GitHub release whose tag is the version with a `v`
+3. Take new screenshots with `mise run screenshots`, against the local setup and
+   a Suite with the demo data, and commit `screenshots/`. The run goes through
+   the whole flow, so it fails if any step of it is broken. `info.xml` points the
+   App Store at these files on `main`.
+4. Turn `## [Unreleased]` in `CHANGELOG.md` into the version and date.
+5. Merge that, then publish a GitHub release whose tag is the version with a `v`
    in front: `v0.1.0`.
 
 `.github/workflows/release.yml` then checks the tag against `info.xml`, builds

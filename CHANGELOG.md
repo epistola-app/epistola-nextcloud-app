@@ -50,6 +50,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   navigation with how many templates each holds, the templates as cards with
   their descriptions and a search, and the chosen template in a sidebar with
   the recipient, the folder and what Nextcloud fills in.
+- `mise run screenshots` takes the App Store screenshots from the running app,
+  going through the whole flow: choosing a template, Epistola's form, the
+  delivered letter, and the Files menu. `info.xml` lists them.
 - The app carries the Epistola logo: in full colour on the start page, and in
   one colour as the app icon and in the Files app's New menu.
 

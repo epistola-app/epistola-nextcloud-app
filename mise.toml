@@ -42,3 +42,10 @@ EPISTOLA_MOCK_URL=http://host.containers.internal:4010 bin/tool vendor/bin/phpun
 [tasks.package]
 description = "Build the tarball a Nextcloud server installs (build/artifacts/epistola.tar.gz)"
 run = "scripts/package.sh"
+
+[tasks.screenshots]
+description = "Take the App Store screenshots from the running local setup (screenshots/)"
+run = [
+  "pnpm exec playwright install chromium",
+  "node scripts/screenshots.mjs",
+]

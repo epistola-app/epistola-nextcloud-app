@@ -21,6 +21,11 @@ An administrator connects the app to an Epistola application, and runs its colle
 	<website>https://epistola.app</website>
 	<bugs>https://github.com/epistola-app/epistola-nextcloud-app/issues</bugs>
 	<repository type="git">https://github.com/epistola-app/epistola-nextcloud-app.git</repository>
+	<screenshot>https://raw.githubusercontent.com/epistola-app/epistola-nextcloud-app/main/screenshots/1-choose-a-template.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/epistola-app/epistola-nextcloud-app/main/screenshots/2-complete-the-form.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/epistola-app/epistola-nextcloud-app/main/screenshots/3-the-document-is-ready.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/epistola-app/epistola-nextcloud-app/main/screenshots/4-in-your-files.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/epistola-app/epistola-nextcloud-app/main/screenshots/5-from-the-new-menu.png</screenshot>
 	<dependencies>
 		<php min-version="8.3"/>
 		<lib>sodium</lib>

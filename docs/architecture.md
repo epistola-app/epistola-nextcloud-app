@@ -77,9 +77,8 @@ Admin settings, stored in Nextcloud's app configuration:
 
 | Setting | Notes |
 | --- | --- |
-| Epistola URL, tenant, API key | The key is a sensitive value (ADR 0005) |
-| Catalogs per Nextcloud group | Which templates a group sees; not a security boundary |
-| Organisation details | Letterhead fields sent as `organisation` (ADR 0008) |
+| **Connections**: id, Epistola URL, tenant, API key, default environment, organisation details | A list; the first release edits one. The key is a sensitive value (ADR 0005) |
+| Group mapping: connection, catalogs, environment | Which templates a group sees; not a security boundary. Not in the first release |
 | Filename pattern, default folder | |
 | Extra tag per template | For example "to approve" (ADR 0009) |
 | Delete from Epistola after download | Default on |

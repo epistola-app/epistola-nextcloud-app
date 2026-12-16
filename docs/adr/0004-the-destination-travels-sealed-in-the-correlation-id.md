@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Proposed
+- Status: Proposed, amended 2026-12-16
 - Related: 0003, 0005; Bridge ADR 0020
 
 ## Context
@@ -33,16 +33,21 @@ letters (Bridge ADR 0020).
 
     correlationId = "nc1." + keyId + "." + base64url(nonce ‖ ciphertext ‖ tag)
 
-- The plaintext is a compact encoding of the user id, the target folder's file
-  id, and, for a batch, the row number.
+- The plaintext is a compact encoding of the connection id (ADR 0005), the user
+  id, the target folder's file id, and, for a batch, the row number.
+- **A result is accepted only from the feed of the connection its seal names.**
+  A misconfigured application cannot deliver one tenant's documents into a
+  folder chosen through another.
 - The cipher is XChaCha20-Poly1305, from PHP's built-in sodium extension.
 - The key is generated when the app is enabled and kept in Nextcloud's app
   configuration, marked sensitive. `keyId` allows rotation: the collector keeps
   old keys until their jobs can no longer arrive.
 
-**Length budget:** 24 bytes of nonce, 16 of tag, and a plaintext of at most about
-95 bytes (a 64-character user id, a file id and a row number). That is about 180
-characters after base64url, inside the 255 limit.
+**Length budget:** 24 bytes of nonce, 16 of tag, and a plaintext of at most 120
+bytes: a connection id of at most 16 characters, a user id of at most 64, a file
+id and a row number. That is at most 214 characters after base64url, plus the
+`nc1.<keyId>.` prefix, inside the 255 limit. Sealing refuses a plaintext over
+the budget rather than producing an id Epistola would refuse.
 
 **What unsealing proves:** that this Nextcloud's app created the job. A result
 that does not unseal is not ours (ADR 0003).
@@ -59,3 +64,9 @@ that does not unseal is not ours (ADR 0003).
   (ADR 0007).
 - Needs proving: that Nextcloud's app configuration marks a value sensitive in
   the versions supported, and what that protects against.
+
+## Amendment, 2026-12-16
+
+The connection id joined the sealed plaintext when ADR 0005 was amended to allow
+several tenants. The length budget grew from about 95 to 120 bytes of
+plaintext.

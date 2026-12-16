@@ -19,6 +19,11 @@ and a folder id from Epistola. Never log it unsealed, never put the user id in
 the clear into anything sent to Epistola, and never send `correlationId` to the
 browser.
 
+**Never assume one Epistola.** Everything is keyed by connection id: settings,
+the sealed destination, the collector, the return URL. Every template selection
+carries its environment. The first release configures one connection, but no
+code may rely on that (ADR 0005).
+
 **Only this app collects under its Epistola application.** A second collector
 on the same application takes a share of the partitions, and those results never
 reach Nextcloud (ADR 0005). A result that does not unseal is not ours: count it,

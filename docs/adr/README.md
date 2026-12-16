@@ -1,0 +1,35 @@
+# Architecture decision records
+
+Every material product, architecture, security, reliability and delivery
+decision for Epistola for Nextcloud is recorded here. ADRs use `Proposed`,
+`Accepted`, `Superseded` or `Rejected` status and are never silently rewritten
+after acceptance: amend or supersede them, and update this table.
+
+`Proposed` is a legitimate status for a design not yet built. `Accepted` here
+means the decision was taken, not that it has been built.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| 0001 | [A Nextcloud app of its own, not a Bridge](0001-a-nextcloud-app-of-its-own.md) | Accepted |
+| 0002 | [A classic PHP app, not an External App](0002-a-classic-php-app-not-an-external-app.md) | Accepted |
+| 0003 | [An active collector, run by occ](0003-an-active-collector-run-by-occ.md) | Accepted |
+| 0004 | [The destination travels sealed in the correlation id](0004-the-destination-travels-sealed-in-the-correlation-id.md) | Proposed |
+| 0005 | [One Epistola application per Nextcloud instance](0005-one-epistola-application-per-nextcloud-instance.md) | Proposed |
+| 0006 | [A small PHP client inside the app](0006-a-small-php-client-inside-the-app.md) | Accepted |
+| 0007 | [Complete documents on Epistola's form](0007-complete-documents-on-epistolas-form.md) | Proposed |
+| 0008 | [Prefill from a published Nextcloud context](0008-prefill-from-a-published-nextcloud-context.md) | Proposed |
+| 0009 | [Tag generated documents](0009-tag-generated-documents.md) | Proposed |
+| 0010 | [Licence](0010-licence.md) | Proposed |
+
+## Format
+
+    # N. Title
+
+    Date: YYYY-MM-DD
+
+    - Status: Proposed
+    - Related: other ADRs, and ADRs of the Bridge, contract or Suite by name
+
+    ## Context
+    ## Decision
+    ## Consequences

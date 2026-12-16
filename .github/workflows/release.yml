@@ -1,0 +1,84 @@
+name: Release
+
+# Publishing a GitHub release vX.Y.Z builds the app, signs it, attaches the
+# tarball to the release and pushes that release to the Nextcloud App Store
+# (ADR 0011). Follows Nextcloud's shared appstore-build-publish workflow, with
+# this repository's own packaging. One-time setup: docs/releasing.md.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'epistola-app/epistola-nextcloud-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The secrets live in this environment, so required reviewers can be set on it.
+    environment: appstore
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The tag names the version in info.xml
+        run: |
+          version="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -1)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The release is $TAG, but appinfo/info.xml says $version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          # occ checks these even on a server it does not install; without them
+          # signing stops with "Environment not properly prepared".
+          extensions: gd, zip
+          coverage: none
+      - run: sudo apt-get install -y --no-install-recommends libxml2-utils
+      - run: scripts/validate-appinfo.sh
+
+      # Signing runs occ, so it needs a Nextcloud: the latest release of the
+      # oldest major the app supports, checked against its published digest.
+      - name: Fetch the Nextcloud that signs
+        run: |
+          major="$(sed -n 's:.*<nextcloud min-version="\([0-9]*\)".*:\1:p' appinfo/info.xml)"
+          base="https://download.nextcloud.com/server/releases/latest-${major}.tar.bz2"
+          curl -sSfL -o "$RUNNER_TEMP/server.tar.bz2" "$base"
+          echo "$(curl -sSfL "$base.sha256" | awk 'NR==1 {print $1}')  $RUNNER_TEMP/server.tar.bz2" | sha256sum -c -
+          tar -xjf "$RUNNER_TEMP/server.tar.bz2" -C "$RUNNER_TEMP"
+
+      - name: Build and sign
+        env:
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$APP_PRIVATE_KEY" > "$RUNNER_TEMP/epistola.key"
+          curl -sSfL -o "$RUNNER_TEMP/epistola.crt" \
+            https://raw.githubusercontent.com/nextcloud/app-certificate-requests/master/epistola/epistola.crt
+          SIGN_OCC="$RUNNER_TEMP/nextcloud/occ" SIGN_KEY="$RUNNER_TEMP/epistola.key" \
+            SIGN_CERT="$RUNNER_TEMP/epistola.crt" scripts/package.sh
+          rm -f "$RUNNER_TEMP/epistola.key"
+          cp build/artifacts/epistola.tar.gz "build/artifacts/epistola-$VERSION.tar.gz"
+
+      - name: Attach the tarball to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "build/artifacts/epistola-$VERSION.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Publish on the App Store
+        uses: nextcloud-libraries/nextcloud-appstore-push-action@a011fe619bcf6e77ddebc96f9908e1af4071b9c1 # v1.0.3
+        with:
+          app_name: epistola
+          appstore_token: ${{ secrets.APPSTORE_TOKEN }}
+          download_url: https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/epistola-${{ env.VERSION }}.tar.gz
+          app_private_key: ${{ secrets.APP_PRIVATE_KEY }}

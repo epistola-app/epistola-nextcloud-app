@@ -2,7 +2,7 @@
 	"name": "epistola/nextcloud-app",
 	"description": "Create documents with Epistola from inside Nextcloud",
 	"type": "project",
-	"license": "AGPL-3.0-or-later",
+	"license": "EUPL-1.2",
 	"require": {
 		"php": "^8.3"
 	},

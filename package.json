@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "0.1.0",
 	"description": "Epistola for Nextcloud: documents from templates, straight into your files",
-	"license": "AGPL-3.0-or-later",
+	"license": "EUPL-1.2",
 	"type": "module",
 	"scripts": {
 		"build": "vite build --mode production",

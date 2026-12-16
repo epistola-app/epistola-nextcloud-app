@@ -10,7 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The design of the app, before any code: architecture decision records
-  0001–0010, the architecture, the feature plan, the open questions, and the
+  0001–0011, the architecture, the feature plan, the open questions, and the
   research into what Nextcloud offers an app.
 - A first working app for Nextcloud 35. A person starts a document from an
   Epistola template, from the app or from the Files app's New menu. They choose
@@ -35,6 +35,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An administrator's guide, `docs/admin.md`: the Epistola permissions and
   return URL, the connection, the cron job, and what to check when documents do
   not arrive.
+- Releases through the Nextcloud App Store, built and signed by CI (ADR 0011).
+  Publishing a GitHub release `vX.Y.Z` builds the tarball with
+  `scripts/package.sh`, signs it, attaches it to the release and pushes it to the
+  App Store. `mise run package` builds the same tarball locally; CI builds it on
+  every pull request and validates `appinfo/info.xml` against the App Store's
+  schema. `docs/releasing.md` describes the one-time setup.
+- Licensed under the EUPL-1.2 (ADR 0010), with every file covered through
+  `REUSE.toml`.
 
 ### Security
 

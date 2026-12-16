@@ -10,24 +10,29 @@ An administrator connects the app to an Epistola application, and runs its colle
 
     */5 * * * * php occ epistola:collect --max-runtime=280]]></description>
 	<version>0.1.0</version>
-	<licence>agpl</licence>
+	<licence>EUPL-1.2</licence>
 	<author homepage="https://epistola.app">Epistola</author>
 	<namespace>Epistola</namespace>
+	<documentation>
+		<admin>https://github.com/epistola-app/epistola-nextcloud-app/blob/main/docs/admin.md</admin>
+	</documentation>
 	<category>office</category>
 	<category>integration</category>
 	<website>https://epistola.app</website>
+	<bugs>https://github.com/epistola-app/epistola-nextcloud-app/issues</bugs>
+	<repository type="git">https://github.com/epistola-app/epistola-nextcloud-app.git</repository>
 	<dependencies>
 		<php min-version="8.3"/>
 		<lib>sodium</lib>
 		<nextcloud min-version="35" max-version="35"/>
 	</dependencies>
 	<repair-steps>
-		<install>
-			<step>OCA\Epistola\Migration\CreateSealingKey</step>
-		</install>
 		<post-migration>
 			<step>OCA\Epistola\Migration\CreateSealingKey</step>
 		</post-migration>
+		<install>
+			<step>OCA\Epistola\Migration\CreateSealingKey</step>
+		</install>
 	</repair-steps>
 	<commands>
 		<command>OCA\Epistola\Command\Collect</command>

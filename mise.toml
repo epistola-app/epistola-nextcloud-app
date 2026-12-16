@@ -17,6 +17,7 @@ description = "Formatting, static analysis and type checks"
 run = [
   "bin/tool vendor/bin/php-cs-fixer fix --dry-run --diff",
   "bin/tool vendor/bin/psalm --no-cache --threads=1 --no-progress",
+  "scripts/validate-appinfo.sh",
 ]
 
 [tasks.format]
@@ -37,3 +38,7 @@ trap 'docker rm -f epistola-contract-mock >/dev/null 2>&1 || true' EXIT
 until curl -s -o /dev/null http://127.0.0.1:4010/tenants/acme/catalogs; do sleep 1; done
 EPISTOLA_MOCK_URL=http://host.containers.internal:4010 bin/tool vendor/bin/phpunit --testsuite integration
 """
+
+[tasks.package]
+description = "Build the tarball a Nextcloud server installs (build/artifacts/epistola.tar.gz)"
+run = "scripts/package.sh"

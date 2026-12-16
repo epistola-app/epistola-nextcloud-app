@@ -96,7 +96,9 @@ In production the collector runs from the web server user's crontab (see
     src/                   the Vue pages: start, return, admin, and the Files menu entry
     tests/                 PHPUnit tests; fixtures captured from a running Suite
     local/                 the tools container and the local Nextcloud setup
+    scripts/               packaging, info.xml validation, the changelog check
     docs/admin.md          installing, configuring and running it, for administrators
+    docs/releasing.md      how a release reaches the App Store
     docs/adr/              architecture decision records; read the index first
     docs/architecture.md   the flows: submit, complete, collect
     docs/features.md       what the app offers organisations, in phases
@@ -110,3 +112,7 @@ In production the collector runs from the web server user's crontab (see
 | [epistola-suite](https://github.com/epistola-app/epistola-suite) | The Epistola server this app talks to |
 | [epistola-contract](https://github.com/epistola-app/epistola-contract) | The API contract; the app's client follows it |
 | [epistola-bridge](https://github.com/epistola-app/epistola-bridge) | Protocol bridges; its webhook relay is an alternative this app chose not to need |
+
+## Licence
+
+[EUPL-1.2](LICENSE) (ADR 0010).

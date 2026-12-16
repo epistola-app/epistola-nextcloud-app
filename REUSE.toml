@@ -1,0 +1,11 @@
+version = 1
+SPDX-PackageName = "Epistola for Nextcloud"
+SPDX-PackageSupplier = "Epistola Nederland B.V."
+SPDX-PackageDownloadLocation = "https://github.com/epistola-app/epistola-nextcloud-app"
+
+# Everything in this repository is the app's own, under the licence of ADR 0010.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Epistola Nederland B.V."
+SPDX-License-Identifier = "EUPL-1.2"

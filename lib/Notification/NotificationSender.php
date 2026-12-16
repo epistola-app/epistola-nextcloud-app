@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Epistola\Notification;
+
+use OCA\Epistola\AppInfo\Application;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\File;
+use OCP\IUser;
+use OCP\Notification\IManager;
+
+/**
+ * Tells a user what became of a document they started. The texts are composed by
+ * [Notifier], in the user's language, when the notification is shown.
+ */
+class NotificationSender {
+	public const DOCUMENT_READY = 'document_ready';
+	public const DOCUMENT_FAILED = 'document_failed';
+	public const FORM_EXPIRED = 'form_expired';
+
+	public function __construct(
+		private readonly IManager $notifications,
+		private readonly ITimeFactory $time,
+	) {
+	}
+
+	public function documentReady(IUser $user, File $file, string $folderPath, string $requestId): void {
+		$this->send($user, $requestId, self::DOCUMENT_READY, [
+			'fileId' => $file->getId(),
+			'name' => $file->getName(),
+			'path' => rtrim($folderPath, '/') . '/' . $file->getName(),
+		]);
+	}
+
+	public function documentFailed(IUser $user, string $templateKey, string $requestId): void {
+		$this->send($user, $requestId, self::DOCUMENT_FAILED, ['template' => $templateKey]);
+	}
+
+	public function formExpired(IUser $user, string $templateKey, string $requestId): void {
+		$this->send($user, $requestId, self::FORM_EXPIRED, ['template' => $templateKey]);
+	}
+
+	/** @param array<string, mixed> $parameters */
+	private function send(IUser $user, string $requestId, string $subject, array $parameters): void {
+		$notification = $this->notifications->createNotification();
+		$notification->setApp(Application::APP_ID)
+			->setUser($user->getUID())
+			->setDateTime($this->time->getDateTime())
+			->setObject('generation', $requestId)
+			->setSubject($subject, $parameters);
+		$this->notifications->notify($notification);
+	}
+}

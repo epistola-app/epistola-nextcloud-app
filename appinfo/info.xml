@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>epistola</id>
+	<name>Epistola</name>
+	<summary>Create documents from your organisation's Epistola templates, straight into your files</summary>
+	<description><![CDATA[Start a letter or decision from an Epistola template in the folder you are working in. The template is filled with what Nextcloud already knows, such as you and the contact you pick; Epistola's form asks for the rest; the finished PDF arrives in your folder, tagged, and you are notified.
+
+An administrator connects the app to an Epistola application, and runs its collector from cron:
+
+    */5 * * * * php occ epistola:collect --max-runtime=280]]></description>
+	<version>0.1.0</version>
+	<licence>agpl</licence>
+	<author homepage="https://epistola.app">Epistola</author>
+	<namespace>Epistola</namespace>
+	<category>office</category>
+	<category>integration</category>
+	<website>https://epistola.app</website>
+	<dependencies>
+		<php min-version="8.3"/>
+		<lib>sodium</lib>
+		<nextcloud min-version="35" max-version="35"/>
+	</dependencies>
+	<repair-steps>
+		<install>
+			<step>OCA\Epistola\Migration\CreateSealingKey</step>
+		</install>
+		<post-migration>
+			<step>OCA\Epistola\Migration\CreateSealingKey</step>
+		</post-migration>
+	</repair-steps>
+	<commands>
+		<command>OCA\Epistola\Command\Collect</command>
+		<command>OCA\Epistola\Command\Generate</command>
+		<command>OCA\Epistola\Command\ConnectionSet</command>
+		<command>OCA\Epistola\Command\ConnectionList</command>
+	</commands>
+	<settings>
+		<admin>OCA\Epistola\Settings\Admin</admin>
+		<admin-section>OCA\Epistola\Settings\AdminSection</admin-section>
+	</settings>
+	<navigations>
+		<navigation>
+			<name>Epistola</name>
+			<route>epistola.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
+</info>

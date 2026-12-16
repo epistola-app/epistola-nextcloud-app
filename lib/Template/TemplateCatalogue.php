@@ -98,7 +98,7 @@ class TemplateCatalogue {
 					$catalog->name,
 					$template->key,
 					$template->name,
-					$release->releaseId,
+					$release->ref(),
 					$release->draft,
 					$connection->environment,
 				);

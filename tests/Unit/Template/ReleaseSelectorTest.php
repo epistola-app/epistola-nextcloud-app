@@ -35,6 +35,14 @@ final class ReleaseSelectorTest extends TestCase {
 		$this->assertNull(ReleaseSelector::select(self::template(new TemplateRelease('draft', null, true)), null));
 	}
 
+	public function testAReleasedReleaseIsAddressedByItsVersion(): void {
+		$this->assertSame('6.15.0', (new TemplateRelease('01a27b78-2898-750e-bcc7-36d3b07cfb98', '6.15.0', false))->ref());
+	}
+
+	public function testADraftIsAddressedByItsId(): void {
+		$this->assertSame('vgp3uauf', (new TemplateRelease('vgp3uauf', null, true))->ref());
+	}
+
 	public function testATemplateInNoReleaseIsNotOffered(): void {
 		$this->assertNull(ReleaseSelector::select(self::template(), 'production'));
 	}

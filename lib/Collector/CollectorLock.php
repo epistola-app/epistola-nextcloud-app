@@ -18,7 +18,6 @@ class CollectorLock {
 	/** @var array<string, resource> */
 	private array $held = [];
 
-
 	public function __construct(
 		private readonly ITempManager $temp,
 	) {

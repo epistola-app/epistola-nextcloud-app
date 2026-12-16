@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One run per pull request: a newer push cancels the one in progress. Pushes to
+# main each keep their own run, so a merge is never cancelled by the next one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Formatting, static analysis and the unit tests. PHPUnit 13 needs PHP 8.4;
+  # Psalm checks the code against 8.3, the lowest version the app declares.
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: sodium
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - run: vendor/bin/psalm --no-cache --threads=1 --no-progress
+      - run: vendor/bin/phpunit --testsuite unit
+
+  # The Epistola client against the contract's own mock server, which refuses a
+  # request the specification does not allow.
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mock:
+        image: ghcr.io/epistola-app/epistola-contract/mock-server:2.2.0-rc.1
+        ports:
+          - 4010:4010
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: sodium
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: Wait for the mock server
+        run: timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:4010/tenants/acme/catalogs; do sleep 1; done'
+      - run: vendor/bin/phpunit --testsuite integration --fail-on-skipped
+        env:
+          EPISTOLA_MOCK_URL: http://localhost:4010
+
+  # The pages: types and a production build. mise.toml pins Node and pnpm.
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  # A change that reaches users says so in the changelog: a pull request that
+  # changes what the app ships without an entry fails, unless it is labelled
+  # `no-changelog`.
+  changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: A shipped change has a changelog entry
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          NO_CHANGELOG: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: scripts/check-changelog.sh "$BASE" HEAD

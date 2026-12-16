@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs a PHP tool (php, composer, vendor/bin/...) in the tooling container,
+# with the repository mounted at /app. Builds the image on first use.
+set -euo pipefail
+image=epistola-nextcloud-tools
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  docker build -q -t "$image" -f "$root/local/tools/Containerfile" "$root/local/tools" >/dev/null
+fi
+tty=()
+[ -t 1 ] && tty=(-t)
+exec docker run --rm "${tty[@]}" -v "$root":/app -v epistola-nextcloud-composer:/tmp/composer -w /app "$image" "$@"

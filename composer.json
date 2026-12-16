@@ -1,0 +1,37 @@
+{
+	"name": "epistola/nextcloud-app",
+	"description": "Create documents with Epistola from inside Nextcloud",
+	"type": "project",
+	"license": "AGPL-3.0-or-later",
+	"require": {
+		"php": "^8.3"
+	},
+	"require-dev": {
+		"nextcloud/ocp": "v35.0.4",
+		"nextcloud/coding-standard": "^1.5",
+		"phpunit/phpunit": "^13.5",
+		"vimeo/psalm": "^7.41"
+	},
+	"autoload": {
+		"psr-4": {
+			"OCA\\Epistola\\": "lib/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"OCA\\Epistola\\Tests\\": "tests/",
+			"OCP\\": "vendor/nextcloud/ocp/OCP",
+			"NCU\\": "vendor/nextcloud/ocp/NCU"
+		}
+	},
+	"scripts": {
+		"test": "phpunit",
+		"cs:check": "php-cs-fixer fix --dry-run --diff",
+		"cs:fix": "php-cs-fixer fix",
+		"psalm": "psalm --no-cache --threads=1"
+	},
+	"config": {
+		"optimize-autoloader": true,
+		"sort-packages": true
+	}
+}

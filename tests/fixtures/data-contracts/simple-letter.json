@@ -1,0 +1,440 @@
+{
+    "type": "object",
+    "properties": {
+        "body": {
+            "type": "string"
+        },
+        "date": {
+            "type": "string",
+            "format": "date"
+        },
+        "notes": {
+            "$ref": "#/$defs/richtext-block-v1",
+            "description": "Free-form rich-text notes, rendered as block content. Demonstrates nested lists in a rich-text data value."
+        },
+        "sender": {
+            "$ref": "#/$defs/postal-address",
+            "title": "Sender"
+        },
+        "subject": {
+            "type": "string"
+        },
+        "recipient": {
+            "$ref": "#/$defs/postal-address",
+            "title": "Recipient"
+        },
+        "attachments": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Enclosed documents, rendered as a data-driven bullet list"
+        }
+    },
+    "$defs": {
+        "postal-address": {
+            "type": "object",
+            "required": [
+                "name",
+                "city"
+            ],
+            "properties": {
+                "city": {
+                    "type": "string",
+                    "title": "City",
+                    "maxLength": 60
+                },
+                "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "maxLength": 100,
+                    "minLength": 1
+                },
+                "address": {
+                    "type": "string",
+                    "title": "Street and number",
+                    "maxLength": 100
+                }
+            }
+        },
+        "richtext-block-v1": {
+            "title": "Epistola Rich Text (block) v1",
+            "description": "ProseMirror document subset accepted as a *block* rich-text parameter value. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings and expressions are reserved for future versions. The companion inline schema is richtext-inline-v1.json (single-paragraph subset).",
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "const": "doc"
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/richtext-block-v1/$defs/blockNode"
+                    }
+                }
+            },
+            "additionalProperties": false,
+            "$defs": {
+                "blockNode": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/paragraph"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/bulletList"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/orderedList"
+                        }
+                    ]
+                },
+                "paragraph": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "paragraph"
+                        },
+                        "attrs": {
+                            "type": "object",
+                            "additionalProperties": true
+                        },
+                        "content": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/richtext-block-v1/$defs/inlineNode"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "bulletList": {
+                    "type": "object",
+                    "required": [
+                        "type",
+                        "content"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "bullet_list",
+                                "bulletList"
+                            ]
+                        },
+                        "attrs": {
+                            "type": "object",
+                            "properties": {
+                                "listStyle": {
+                                    "enum": [
+                                        "disc",
+                                        "circle",
+                                        "square",
+                                        "dash"
+                                    ]
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "content": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/richtext-block-v1/$defs/listItem"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "orderedList": {
+                    "type": "object",
+                    "required": [
+                        "type",
+                        "content"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "ordered_list",
+                                "orderedList"
+                            ]
+                        },
+                        "attrs": {
+                            "type": "object",
+                            "properties": {
+                                "listType": {
+                                    "enum": [
+                                        "decimal",
+                                        "lower-alpha",
+                                        "upper-alpha",
+                                        "lower-roman",
+                                        "upper-roman"
+                                    ]
+                                },
+                                "order": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "content": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/richtext-block-v1/$defs/listItem"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "listItem": {
+                    "type": "object",
+                    "required": [
+                        "type",
+                        "content"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "list_item",
+                                "listItem"
+                            ]
+                        },
+                        "content": {
+                            "type": "array",
+                            "minItems": 1,
+                            "prefixItems": [
+                                {
+                                    "$ref": "#/$defs/richtext-block-v1/$defs/paragraph"
+                                }
+                            ],
+                            "items": {
+                                "$ref": "#/$defs/richtext-block-v1/$defs/blockNode"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "inlineNode": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/textNode"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/hardBreak"
+                        }
+                    ]
+                },
+                "textNode": {
+                    "type": "object",
+                    "required": [
+                        "type",
+                        "text"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "text"
+                        },
+                        "text": {
+                            "type": "string"
+                        },
+                        "marks": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/richtext-block-v1/$defs/mark"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "hardBreak": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "hard_break",
+                                "hardBreak"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "mark": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markStrong"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markEm"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markUnderline"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markStrikethrough"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markSubscript"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markSuperscript"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markLink"
+                        },
+                        {
+                            "$ref": "#/$defs/richtext-block-v1/$defs/markTextStyle"
+                        }
+                    ]
+                },
+                "markStrong": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "strong",
+                                "bold"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markEm": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "em",
+                                "italic"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markUnderline": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "underline"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markStrikethrough": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "enum": [
+                                "strike",
+                                "strikethrough"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markSubscript": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "subscript"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markSuperscript": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "superscript"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markLink": {
+                    "type": "object",
+                    "required": [
+                        "type",
+                        "attrs"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "link"
+                        },
+                        "attrs": {
+                            "type": "object",
+                            "required": [
+                                "href"
+                            ],
+                            "properties": {
+                                "href": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "target": {
+                                    "type": "string"
+                                },
+                                "rel": {
+                                    "type": "string"
+                                },
+                                "title": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "markTextStyle": {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "textStyle"
+                        },
+                        "attrs": {
+                            "type": "object",
+                            "properties": {
+                                "color": {
+                                    "type": "string",
+                                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            }
+        }
+    }
+}

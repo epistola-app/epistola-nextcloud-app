@@ -1,0 +1,134 @@
+{
+    "type": "object",
+    "required": [
+        "caseReference",
+        "applicant",
+        "objectionReceivedOn",
+        "decision",
+        "motivation",
+        "decisionDate"
+    ],
+    "properties": {
+        "grounds": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "title": "ground",
+                "maxLength": 200
+            },
+            "title": "Grounds considered",
+            "description": "Each ground of the objection the decision answers"
+        },
+        "decision": {
+            "enum": [
+                "upheld",
+                "partly upheld",
+                "rejected"
+            ],
+            "type": "string",
+            "title": "Decision",
+            "description": "What the objection committee decided"
+        },
+        "applicant": {
+            "type": "object",
+            "title": "Applicant",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "title": "Full name",
+                    "maxLength": 120
+                },
+                "email": {
+                    "type": "string",
+                    "title": "Email address",
+                    "format": "email",
+                    "maxLength": 200
+                }
+            },
+            "description": "The person who lodged the objection"
+        },
+        "committee": {
+            "type": "object",
+            "title": "Committee",
+            "required": [
+                "chair"
+            ],
+            "properties": {
+                "chair": {
+                    "type": "string",
+                    "title": "Chair",
+                    "maxLength": 120,
+                    "minLength": 2
+                },
+                "secretary": {
+                    "type": "string",
+                    "title": "Secretary",
+                    "maxLength": 120,
+                    "minLength": 2
+                }
+            },
+            "description": "Who decided; the letter is refused if it names anyone else",
+            "additionalProperties": false
+        },
+        "enclosures": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "maxLength": 120
+            },
+            "title": "Enclosures",
+            "maxItems": 5,
+            "description": "Documents sent with the decision, each named once",
+            "uniqueItems": true
+        },
+        "motivation": {
+            "type": "string",
+            "title": "Motivation",
+            "maxLength": 2000,
+            "description": "Why the committee decided this, in words the applicant understands"
+        },
+        "decisionDate": {
+            "type": "string",
+            "title": "Date of decision",
+            "format": "date"
+        },
+        "caseReference": {
+            "type": "string",
+            "title": "Case reference",
+            "maxLength": 40,
+            "description": "The reference the applicant quotes in letters about this case"
+        },
+        "hearingHeldOn": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "title": "Hearing held on",
+            "format": "date",
+            "description": "Null when the applicant did not want a hearing"
+        },
+        "appealPossible": {
+            "type": "boolean",
+            "title": "The applicant can appeal",
+            "description": "Leave unticked when this decision is final"
+        },
+        "objectionReceivedOn": {
+            "type": "string",
+            "title": "Objection received on",
+            "format": "date"
+        },
+        "previousCaseReference": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "title": "Earlier case",
+            "pattern": "^[A-Z]{2}-\\d{4}-\\d{4}$",
+            "maxLength": 12,
+            "description": "The reference of an earlier objection about the same assessment; null when there was none"
+        }
+    }
+}

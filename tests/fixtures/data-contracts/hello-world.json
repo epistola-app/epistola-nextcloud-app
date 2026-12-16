@@ -1,0 +1,17 @@
+{
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "Name of the person to greet"
+        },
+        "message": {
+            "type": "string",
+            "description": "A personal message"
+        },
+        "companyName": {
+            "type": "string",
+            "description": "Company name shown in the header"
+        }
+    }
+}

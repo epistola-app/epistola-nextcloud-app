@@ -1,0 +1,16 @@
+# The PHP the tooling runs on: the same major as the Nextcloud image the app is
+# developed against (nextcloud:35 ships PHP 8.5), with Composer. Building PHP
+# natively through mise needs Homebrew packages, so the tooling runs here.
+#
+# Debian rather than Alpine: Alpine's apk resolves names with its own DNS
+# client, which fails behind some VPN and Podman setups where libc succeeds.
+FROM docker.io/library/composer:2.11 AS composer
+
+FROM docker.io/library/php:8.5-cli
+COPY --from=composer /usr/bin/composer /usr/bin/composer
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && php -m | grep -q sodium
+ENV COMPOSER_HOME=/tmp/composer COMPOSER_CACHE_DIR=/tmp/composer/cache
+WORKDIR /app

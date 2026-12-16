@@ -1,0 +1,24 @@
+# Node comes from mise. PHP runs in a container (bin/tool, local/tools): building
+# it through mise needs Homebrew packages the machine may not have.
+[tools]
+node = "24"
+pnpm = "12.29.0"
+
+[tasks.setup]
+description = "Install PHP and JavaScript dependencies"
+run = ["bin/tool composer install", "pnpm install"]
+
+[tasks.test]
+description = "PHP unit tests"
+run = "bin/tool vendor/bin/phpunit"
+
+[tasks.lint]
+description = "Formatting, static analysis and type checks"
+run = [
+  "bin/tool vendor/bin/php-cs-fixer fix --dry-run --diff",
+  "bin/tool vendor/bin/psalm --no-cache --threads=1 --no-progress",
+]
+
+[tasks.format]
+description = "Format the PHP code"
+run = "bin/tool vendor/bin/php-cs-fixer fix"

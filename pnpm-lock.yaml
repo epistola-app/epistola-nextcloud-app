@@ -200,6 +200,9 @@ importers:
       '@nextcloud/l10n':
         specifier: ^3.5.0
         version: 3.5.0
+      '@nextcloud/password-confirmation':
+        specifier: ^6.2.1
+        version: 6.2.1(@nextcloud/dialogs@8.0.0(@vue/compiler-sfc@3.5.47)(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0)))(@nextcloud/files@4.2.1(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(@vue/compiler-sfc@3.5.47)(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0))
       '@nextcloud/router':
         specifier: ^3.2.0
         version: 3.2.0
@@ -684,6 +687,10 @@ packages:
 
   '@nextcloud/logger@3.0.3':
     resolution: {integrity: sha512-TcbVRL4/O5ffI1RXFmQAFD3gwwT15AAdr1770x+RNqVvfBdoGVyhzOwCIyA5Vfc3fA1iJXFa+rE6buJZSoqlcw==}
+    engines: {node: ^20.0.0 || ^22.0.0 || ^24.0.0}
+
+  '@nextcloud/password-confirmation@6.2.1':
+    resolution: {integrity: sha512-FRRQ0LAsUT7I9OGyUQOg86QxIyLTVLmBIbPW7lfduj9aDtYZyrrtyHjTlt8caUfdu2Q/tCr88vhbFzhvR9uMhQ==}
     engines: {node: ^20.0.0 || ^22.0.0 || ^24.0.0}
 
   '@nextcloud/paths@3.1.0':
@@ -3127,6 +3134,36 @@ snapshots:
   '@nextcloud/logger@3.0.3':
     dependencies:
       '@nextcloud/auth': 2.6.0
+
+  '@nextcloud/password-confirmation@6.2.1(@nextcloud/dialogs@8.0.0(@vue/compiler-sfc@3.5.47)(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0)))(@nextcloud/files@4.2.1(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(@vue/compiler-sfc@3.5.47)(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0))':
+    dependencies:
+      '@nextcloud/auth': 2.6.0
+      '@nextcloud/axios': 2.6.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@nextcloud/l10n': 3.5.0
+      '@nextcloud/logger': 3.0.3
+      '@nextcloud/router': 3.2.0
+      '@nextcloud/vue': 9.15.0(@nextcloud/dialogs@8.0.0(@vue/compiler-sfc@3.5.47)(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0)))(@nextcloud/files@4.2.1(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(@vue/compiler-sfc@3.5.47)(debug@4.4.3(supports-color@8.1.1))(esbuild@0.28.2)(rollup@4.71.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(sass@1.109.0))
+      vue: 3.5.47(typescript@6.0.3)
+    transitivePeerDependencies:
+      - '@farmfe/core'
+      - '@nextcloud/dialogs'
+      - '@nextcloud/files'
+      - '@nuxt/kit'
+      - '@pinia/colada'
+      - '@rsbuild/core'
+      - '@rspack/core'
+      - '@vue/compiler-sfc'
+      - bun-types-no-globals
+      - debug
+      - esbuild
+      - pinia
+      - rolldown
+      - rollup
+      - supports-color
+      - typescript
+      - unloader
+      - vite
+      - webpack
 
   '@nextcloud/paths@3.1.0': {}
 

@@ -32,3 +32,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Tests of the Epistola client against the contract's mock server
   (`mise run test:contract`): every request the app sends is one the contract
   accepts.
+
+### Security
+
+- Saving a connection asks for the administrator's password again: its API key
+  lets whoever holds it generate documents in the organisation's name.
+- The app follows Nextcloud's rule on local addresses instead of overriding it.
+  An Epistola on the local network needs `allow_local_remote_servers`, and the
+  connection test says so.

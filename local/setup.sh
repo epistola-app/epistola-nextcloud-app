@@ -28,6 +28,8 @@ echo "Waiting for Nextcloud to install itself"
 until occ status --output=json 2>/dev/null | grep -q '"installed":true'; do sleep 3; done
 
 occ app:enable epistola
+# The Suite runs on this machine, which Nextcloud treats as a local address.
+occ config:system:set allow_local_remote_servers --value true --type boolean >/dev/null
 EPISTOLA_API_KEY="$EPISTOLA_API_KEY" docker compose exec -T -u www-data -e EPISTOLA_API_KEY nextcloud \
 	php occ epistola:connection:set default \
 	--label "Epistola demo" --url "$EPISTOLA_URL" --tenant "$EPISTOLA_TENANT" \

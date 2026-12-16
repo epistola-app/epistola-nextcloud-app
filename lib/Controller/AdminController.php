@@ -16,7 +16,9 @@ use OCA\Epistola\Epistola\EpistolaUnavailable;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
+use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\Http\Client\LocalServerException;
 use OCP\IL10N;
 use OCP\IRequest;
 
@@ -40,6 +42,7 @@ final class AdminController extends Controller {
 	/**
 	 * @param array<string, string> $organisation
 	 */
+	#[PasswordConfirmationRequired]
 	#[FrontpageRoute(verb: 'PUT', url: '/api/admin/connections/{id}')]
 	public function save(string $id, string $label, string $baseUrl, string $tenant, string $apiKey = '', ?string $environment = null, array $organisation = [], bool $deleteAfterDownload = true): JSONResponse {
 		try {
@@ -78,7 +81,10 @@ final class AdminController extends Controller {
 				default => $this->l->t('Epistola answered %1$s: %2$s', [(string)$e->status, $e->title ?? '']),
 			};
 			return new JSONResponse(['ok' => false, 'message' => $message]);
-		} catch (EpistolaUnavailable) {
+		} catch (EpistolaUnavailable $e) {
+			if ($e->getPrevious() instanceof LocalServerException) {
+				return new JSONResponse(['ok' => false, 'message' => $this->l->t('Nextcloud does not connect to addresses on the local network. If Epistola runs there, set allow_local_remote_servers to true in config.php.')]);
+			}
 			return new JSONResponse(['ok' => false, 'message' => $this->l->t('Epistola could not be reached at this URL.')]);
 		}
 		return new JSONResponse([

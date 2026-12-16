@@ -10,6 +10,7 @@ use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\EpistolaUnavailable;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Http\Client\LocalServerException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -161,9 +162,11 @@ class ResultCollector {
 	}
 
 	private function unreachable(Connection $connection, \Throwable $e, CollectorReport $report): void {
-		$message = $e instanceof EpistolaException
-			? sprintf('Epistola answered %d %s', $e->status, $e->title ?? '')
-			: 'Epistola could not be reached.';
+		$message = match (true) {
+			$e instanceof EpistolaException => sprintf('Epistola answered %d %s', $e->status, $e->title ?? ''),
+			$e->getPrevious() instanceof LocalServerException => 'Nextcloud does not connect to local addresses; set allow_local_remote_servers.',
+			default => 'Epistola could not be reached.',
+		};
 		$this->logger->warning('Could not collect generation results from Epistola', ['connection' => $connection->id, 'exception' => $e]);
 		$this->status->failed($connection->id, trim($message));
 		$report->errors[$connection->id] = trim($message);

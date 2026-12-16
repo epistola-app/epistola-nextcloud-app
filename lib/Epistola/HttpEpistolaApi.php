@@ -19,6 +19,7 @@ use OCA\Epistola\Epistola\Model\Template;
 use OCA\Epistola\Epistola\Model\TemplateRelease;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IResponse;
+use OCP\Http\Client\LocalServerException;
 
 /**
  * The Epistola API over Nextcloud's HTTP client (ADR 0006).
@@ -237,7 +238,8 @@ final class HttpEpistolaApi implements EpistolaApi {
 		];
 		$options['timeout'] = self::TIMEOUT_SECONDS;
 		$options['http_errors'] = false;
-		$options['nextcloud'] = ['allow_local_address' => true];
+		// No override of Nextcloud's own rule on local addresses: an Epistola on
+		// the same network needs allow_local_remote_servers, as any other service.
 
 		try {
 			$response = match ($method) {
@@ -248,6 +250,8 @@ final class HttpEpistolaApi implements EpistolaApi {
 			};
 		} catch (\LogicException $e) {
 			throw $e;
+		} catch (LocalServerException $e) {
+			throw new EpistolaUnavailable('Nextcloud does not connect to local addresses unless allow_local_remote_servers is set', 0, $e);
 		} catch (\Exception $e) {
 			throw new EpistolaUnavailable('Epistola could not be reached: ' . $e->getMessage(), 0, $e);
 		}

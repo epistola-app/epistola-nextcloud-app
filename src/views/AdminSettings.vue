@@ -58,6 +58,8 @@
 import type { CollectorStatus, OrganisationDetails } from '../api.ts'
 
 import { t } from '@nextcloud/l10n'
+import { confirmPassword, PasswordConfirmationCancelledError } from '@nextcloud/password-confirmation'
+import '@nextcloud/password-confirmation/style.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -128,6 +130,18 @@ onMounted(async () => {
 async function save(): Promise<void> {
 	busy.value = true
 	message.value = ''
+	try {
+		// The server asks for it too (#[PasswordConfirmationRequired]): the key
+		// lets anyone holding it generate documents in the organisation's name.
+		await confirmPassword()
+	} catch (e) {
+		busy.value = false
+		if (!(e instanceof PasswordConfirmationCancelledError)) {
+			message.value = t('epistola', 'Your password could not be confirmed.')
+			messageType.value = 'error'
+		}
+		return
+	}
 	try {
 		const connection = await saveConnection(CONNECTION_ID, { ...form, environment: form.environment || null })
 		hasApiKey.value = connection.hasApiKey

@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
       '@nextcloud/axios':
         specifier: ^2.6.0
         version: 2.6.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)

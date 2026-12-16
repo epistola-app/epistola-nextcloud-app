@@ -44,6 +44,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Licensed under the EUPL-1.2 (ADR 0010), with every file covered through
   `REUSE.toml`.
 
+### Changed
+
+- The start page is laid out as a Nextcloud app: the catalogs in the
+  navigation with how many templates each holds, the templates as cards with
+  their descriptions and a search, and the chosen template in a sidebar with
+  the recipient, the folder and what Nextcloud fills in.
+- The app carries the Epistola logo: in full colour on the start page, and in
+  one colour as the app icon and in the Files app's New menu.
+
 ### Security
 
 - Saving a connection asks for the administrator's password again: its API key

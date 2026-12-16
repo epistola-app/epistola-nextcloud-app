@@ -22,6 +22,7 @@ final readonly class TemplateChoice implements \JsonSerializable {
 		public string $release,
 		public bool $draft,
 		public ?string $environment,
+		public ?string $description = null,
 	) {
 	}
 
@@ -36,6 +37,7 @@ final readonly class TemplateChoice implements \JsonSerializable {
 			'templateName' => $this->templateName,
 			'draft' => $this->draft,
 			'environment' => $this->environment,
+			'description' => $this->description,
 		];
 	}
 }

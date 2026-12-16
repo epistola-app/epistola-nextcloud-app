@@ -26,6 +26,7 @@ use Psr\Log\LoggerInterface;
  */
 class TemplateCatalogue {
 	private const CACHE_SECONDS = 60;
+	private const CACHE_VERSION = 2;
 
 	private readonly ICache $cache;
 
@@ -73,7 +74,9 @@ class TemplateCatalogue {
 
 	/** @return list<TemplateChoice> */
 	private function ofConnection(Connection $connection): array {
-		$cacheKey = $connection->id . '/' . ($connection->environment ?? '');
+		// The version changes with TemplateChoice's shape: an object cached in an
+		// older shape would unserialize with properties left uninitialised.
+		$cacheKey = self::CACHE_VERSION . '/' . $connection->id . '/' . ($connection->environment ?? '');
 		$cached = $this->cache->get($cacheKey);
 		if (is_string($cached)) {
 			$restored = @unserialize($cached, ['allowed_classes' => [TemplateChoice::class, CatalogRef::class]]);
@@ -101,6 +104,7 @@ class TemplateCatalogue {
 					$release->ref(),
 					$release->draft,
 					$connection->environment,
+					$template->description,
 				);
 			}
 		}

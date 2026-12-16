@@ -10,6 +10,7 @@ final readonly class Template {
 		public string $key,
 		public string $name,
 		public array $releases,
+		public ?string $description = null,
 	) {
 	}
 }

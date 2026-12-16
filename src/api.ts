@@ -12,6 +12,7 @@ export interface TemplateChoice {
 	templateName: string
 	draft: boolean
 	environment: string | null
+	description: string | null
 }
 
 export interface ContactSummary {

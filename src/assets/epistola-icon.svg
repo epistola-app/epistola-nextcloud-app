@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 12 88 88">
+	<!-- The Epistola logo in one colour: a stack of letters with a sealed check. Each sheet hides those behind it. -->
+	<defs>
+		<mask id="epistola-icon-back" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+			<rect width="120" height="120" fill="#fff"/>
+			<rect x="32" y="22" width="54" height="70" rx="3" fill="#000"/>
+			<rect x="28" y="28" width="54" height="70" rx="3" fill="#000"/>
+			<circle cx="55" cy="84" r="18" fill="#000"/>
+		</mask>
+		<mask id="epistola-icon-middle" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+			<rect width="120" height="120" fill="#fff"/>
+			<rect x="28" y="28" width="54" height="70" rx="3" fill="#000"/>
+			<circle cx="55" cy="84" r="18" fill="#000"/>
+		</mask>
+		<mask id="epistola-icon-front" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+			<rect width="120" height="120" fill="#fff"/>
+			<circle cx="55" cy="84" r="18" fill="#000"/>
+		</mask>
+		<mask id="epistola-icon-seal" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+			<rect width="120" height="120" fill="#fff"/>
+			<polyline points="48,84 53,90 63,77" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+		</mask>
+	</defs>
+	<g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+		<rect x="36" y="16" width="54" height="70" rx="3" transform="rotate(5 63 51)" mask="url(#epistola-icon-back)"/>
+		<rect x="32" y="22" width="54" height="70" rx="3" mask="url(#epistola-icon-middle)"/>
+		<rect x="28" y="28" width="54" height="70" rx="3" mask="url(#epistola-icon-front)"/>
+		<path d="M39 45h32M39 56h32" stroke-linecap="round" stroke-width="4.5"/>
+	</g>
+	<circle cx="55" cy="84" r="15" fill="currentColor" mask="url(#epistola-icon-seal)"/>
+</svg>

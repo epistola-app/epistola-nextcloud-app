@@ -38,7 +38,7 @@ final class TemplateCatalogueTest extends TestCase {
 			$ref = new CatalogRef('exchange.epistola.app', 'epistola', 'letters');
 			$epistola->catalogs = [new Catalog($ref, 'Letters')];
 			$epistola->templates[$ref->toString()] = [
-				new Template('letter', 'Letter', [new TemplateRelease('r2', '2.0.0', false), new TemplateRelease('r1', '1.0.0', false)]),
+				new Template('letter', 'Letter', [new TemplateRelease('r2', '2.0.0', false), new TemplateRelease('r1', '1.0.0', false)], 'A letter to a resident.'),
 				new Template('draft-only', 'Draft only', [new TemplateRelease('d1', null, true)]),
 			];
 			$this->epistolas[$id] = $epistola;
@@ -64,6 +64,22 @@ final class TemplateCatalogueTest extends TestCase {
 
 		$this->assertSame(['default', 'regio'], array_map(static fn ($t) => $t->connectionId, $templates));
 		$this->assertSame('2.0.0', $templates[0]->release);
+	}
+
+	public function testATemplatesDescriptionIsOfferedWithIt(): void {
+		$templates = $this->catalogue()->forUser($this->createStub(IUser::class))['templates'];
+
+		$this->assertSame('A letter to a resident.', $templates[0]->description);
+		$this->assertSame('A letter to a resident.', $templates[0]->jsonSerialize()['description']);
+	}
+
+	public function testAListCachedBeforeTheChoiceChangedShapeIsNotRead(): void {
+		$this->cached['default/'] = 'a:1:{i:0;s:13:"an old shape";}';
+		$this->cached['regio/'] = 'a:1:{i:0;s:13:"an old shape";}';
+
+		$templates = $this->catalogue()->forUser($this->createStub(IUser::class))['templates'];
+
+		$this->assertSame('letter', $templates[0]->templateKey);
 	}
 
 	public function testATemplateWithNothingToRenderIsNotOffered(): void {

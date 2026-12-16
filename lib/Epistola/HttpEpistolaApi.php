@@ -73,7 +73,8 @@ final class HttpEpistolaApi implements EpistolaApi {
 					);
 				}
 			}
-			return new Template(self::string($item, 'key'), self::string($item, 'name'), $releases);
+			$description = is_string($item['description'] ?? null) && trim($item['description']) !== '' ? $item['description'] : null;
+			return new Template(self::string($item, 'key'), self::string($item, 'name'), $releases, $description);
 		});
 	}
 

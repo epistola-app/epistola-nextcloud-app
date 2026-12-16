@@ -1,0 +1,61 @@
+# A Nextcloud to develop against, with the app mounted from this checkout and a
+# collector running beside it. Start it with local/setup.sh, which also connects
+# it to an Epistola Suite running on the host at port 4000.
+name: epistola-nextcloud
+
+services:
+  # PostgreSQL, not SQLite: the collector writes while people use Nextcloud,
+  # and SQLite answered that with "database is locked".
+  db:
+    image: docker.io/library/postgres:18
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud
+    volumes:
+      - db:/var/lib/postgresql
+
+  nextcloud:
+    image: docker.io/library/nextcloud:35.0.4-apache
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: admin
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost
+    volumes:
+      - nextcloud:/var/www/html
+      - ./:/var/www/html/custom_apps/epistola:ro
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+
+  # What cron does in production: run the collector, each run listening for
+  # a while, one after another.
+  collector:
+    image: docker.io/library/nextcloud:35.0.4-apache
+    depends_on:
+      - nextcloud
+    volumes:
+      - nextcloud:/var/www/html
+      - ./:/var/www/html/custom_apps/epistola:ro
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until su -s /bin/sh www-data -c 'php /var/www/html/occ app:list --enabled' 2>/dev/null | grep -q 'epistola:'; do sleep 5; done
+        while true; do
+          su -s /bin/sh www-data -c 'php /var/www/html/occ epistola:collect --max-runtime=55'
+          sleep 1
+        done
+
+volumes:
+  db:
+  nextcloud:

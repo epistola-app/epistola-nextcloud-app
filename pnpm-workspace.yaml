@@ -1,0 +1,8 @@
+# esbuild checks its platform binary on install; the others are optional extras.
+allowBuilds:
+  esbuild: true
+  core-js: false
+  '@parcel/watcher': false
+minimumReleaseAgeExclude:
+  - '@nextcloud/l10n@3.5.0'
+  - vue-tsc@3.4.2

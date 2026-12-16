@@ -17,7 +17,7 @@ means the decision was taken, not that it has been built.
 | 0005 | [One Epistola application per connection](0005-one-epistola-application-per-connection.md) | Proposed, amended 2026-12-16 |
 | 0006 | [A small PHP client inside the app](0006-a-small-php-client-inside-the-app.md) | Accepted |
 | 0007 | [Complete documents on Epistola's form](0007-complete-documents-on-epistolas-form.md) | Proposed |
-| 0008 | [Prefill from a published Nextcloud context](0008-prefill-from-a-published-nextcloud-context.md) | Proposed |
+| 0008 | [Prefill from a published Nextcloud context](0008-prefill-from-a-published-nextcloud-context.md) | Proposed, amended 2026-12-16 |
 | 0009 | [Tag generated documents](0009-tag-generated-documents.md) | Proposed |
 | 0010 | [Licence](0010-licence.md) | Proposed |
 

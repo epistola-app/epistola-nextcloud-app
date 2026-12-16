@@ -36,6 +36,21 @@ result it wrote, or deliberately skipped. Everything after is delivered again.
 the Epistola client against the contract's mock server and conformance
 scenarios, not against hand-written stubs alone.
 
+## Commands
+
+```bash
+mise run test              # PHPUnit, in the tools container (bin/tool)
+mise run lint              # php-cs-fixer --dry-run and Psalm
+mise run format            # php-cs-fixer
+pnpm typecheck && pnpm build
+local/setup.sh             # local Nextcloud on :8080 against a Suite on :4000
+```
+
+PHP is not installed on the host: `bin/tool <command>` runs it in
+`local/tools/Containerfile`. TypeScript stays on 6 until Volar supports 7. pnpm
+refuses packages younger than its minimum release age; pin an older version
+rather than relax the policy.
+
 ## Conventions
 
 - **Conventional Commits.** The body says *why*, and records what turned out to

@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Proposed
+- Status: Proposed, amended 2026-12-16
 - Related: 0007; Bridge ADR 0015
 
 ## Context
@@ -68,3 +68,37 @@ this repository.
   data type's key.
 - Changing the shape is a breaking change for templates and says so in the
   changelog.
+
+## Amendment, 2026-12-16: the shape follows Epistola's postal address
+
+Building against the Suite's demo catalog showed the shape above would have been
+refused, not merely ignored. The catalog's `postal-address` data type, which
+`simple-letter` uses for both `sender` and `recipient`, is flat:
+`{name, address, city}`, with `address` the street line as a string. A nested
+`address` object is the wrong type there.
+
+So `sender` and `recipient` are one flat shape, a superset of that type:
+
+```json
+{ "name": "…", "address": "Dorpsstraat 1", "postalCode": "…", "city": "…", "country": "…",
+  "email": "…", "phone": "…", "organisation": "…", "role": "…" }
+```
+
+`organisation` takes the same address fields plus `signatory`. A top-level `date`
+carries today, `YYYY-MM-DD`, which the person can change on the form. `file` is
+`{ "folder": "…" }` for now. `appointment` is not built yet.
+
+**Filtering is by type as well as by name.** A value the contract declares with
+another type, or outside its `enum`, is dropped, so the form asks for it instead
+of Epistola refusing the request. The filter follows `$ref`, `anyOf`, `oneOf`,
+`allOf`, `const`, `enum`, `type` (nullable unions included), `properties`,
+`additionalProperties` and array `items`. An object that declares no properties
+keeps what it is given.
+
+A template without a contract receives `sender`, `organisation`, `file` and
+`date`: nothing about a third party.
+
+What reached Epistola in the local run, for `simple-letter` with a contact as
+recipient: `sender {name, address}`, `recipient {name, address, city}` and
+`date`. The contact's email, postal code and organisation were not sent,
+because the contract does not ask for them.

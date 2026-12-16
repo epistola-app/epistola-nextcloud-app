@@ -12,3 +12,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The design of the app, before any code: architecture decision records
   0001–0010, the architecture, the feature plan, the open questions, and the
   research into what Nextcloud offers an app.
+- A first working app for Nextcloud 35. A person starts a document from an
+  Epistola template, from the app or from the Files app's New menu. They choose
+  a recipient from their contacts and a folder, then complete Epistola's form,
+  which is prefilled from their profile and the contact. The PDF arrives in the
+  folder, tagged `epistola` and `epistola:<catalog>/<template>`, with a
+  notification.
+- `occ epistola:collect`, the collector: run from cron, it delivers results from
+  every connection's collect feed. It acknowledges only what it has handled, and
+  gives up a result that fails five runs in a row, so that result does not block
+  the rest.
+- `occ epistola:generate`, to start a document without the form.
+- `occ epistola:connection:set` and `occ epistola:connection:list`.
+- Admin settings for the connection, with a connection test and the collector's
+  status.
+- Connections are a list keyed by id. The first release configures one.
+- A local development setup: Nextcloud with PostgreSQL and a collector, connected
+  to a running Epistola Suite.

@@ -51,8 +51,50 @@ it as an app instead ([ADR 0001](docs/adr/0001-a-nextcloud-app-of-its-own.md)).
 
 See [`docs/architecture.md`](docs/architecture.md) for the flows in detail.
 
+## Developing
+
+PHP runs in a container (`bin/tool`), Node through [mise](https://mise.jdx.dev).
+Start the Epistola Suite on port 4000 from its own checkout first (see
+`local/setup.sh` for the command), then:
+
+```bash
+mise install            # Node and pnpm
+mise run setup          # PHP and JavaScript dependencies
+mise run test           # PHP unit tests
+mise run lint           # formatting and static analysis
+pnpm typecheck && pnpm build
+local/setup.sh          # Nextcloud on http://localhost:8080, connected to the Suite
+```
+
+`local/setup.sh` starts Nextcloud 35 with PostgreSQL and a collector beside it,
+enables the app, configures the `default` connection for the Suite's demo
+tenant, creates `alice` (password `alice-password`) with a profile and a
+`Brieven` folder, and allows `http://localhost:8080` as a return URL of the
+demo application in the Suite's database.
+
+To try it unattended, without the form:
+
+```bash
+docker compose exec -u www-data nextcloud php occ epistola:generate alice \
+  exchange.epistola.app/epistola/epistola-demo/simple-letter /Brieven \
+  --data '{"subject":"Test","body":"Hello","sender":{"name":"Alice","address":"Plein 1","city":"Utrecht"},"recipient":{"name":"Bob","address":"Straat 1","city":"Utrecht"}}'
+```
+
+Nextcloud logs `dns_get_record(): A temporary server error occurred` for
+`host.containers.internal`, which only the hosts file knows. It is harmless.
+
+In production the collector runs from the web server user's crontab:
+
+    */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
+
 ## Repository layout
 
+    lib/                   the PHP app: Connection, Epistola (client), Destination
+                           (sealing), Context (prefill), Template, Generation,
+                           Collector, Storage, Notification, Controller, Command
+    src/                   the Vue pages: start, return, admin, and the Files menu entry
+    tests/                 PHPUnit tests; fixtures captured from a running Suite
+    local/                 the tools container and the local Nextcloud setup
     docs/adr/              architecture decision records; read the index first
     docs/architecture.md   the flows: submit, complete, collect
     docs/features.md       what the app offers organisations, in phases

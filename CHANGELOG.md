@@ -32,6 +32,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Tests of the Epistola client against the contract's mock server
   (`mise run test:contract`): every request the app sends is one the contract
   accepts.
+- An administrator's guide, `docs/admin.md`: the Epistola permissions and
+  return URL, the connection, the cron job, and what to check when documents do
+  not arrive.
 
 ### Security
 

@@ -83,7 +83,8 @@ docker compose exec -u www-data nextcloud php occ epistola:generate alice \
 Nextcloud logs `dns_get_record(): A temporary server error occurred` for
 `host.containers.internal`, which only the hosts file knows. It is harmless.
 
-In production the collector runs from the web server user's crontab:
+In production the collector runs from the web server user's crontab (see
+[`docs/admin.md`](docs/admin.md) for the rest of the setup):
 
     */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
 
@@ -95,6 +96,7 @@ In production the collector runs from the web server user's crontab:
     src/                   the Vue pages: start, return, admin, and the Files menu entry
     tests/                 PHPUnit tests; fixtures captured from a running Suite
     local/                 the tools container and the local Nextcloud setup
+    docs/admin.md          installing, configuring and running it, for administrators
     docs/adr/              architecture decision records; read the index first
     docs/architecture.md   the flows: submit, complete, collect
     docs/features.md       what the app offers organisations, in phases

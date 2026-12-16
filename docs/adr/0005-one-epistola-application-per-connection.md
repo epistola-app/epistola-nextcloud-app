@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Proposed, amended 2026-12-16
+- Status: Accepted (amended 2026-12-16)
 - Related: 0003, 0004, 0008; Bridge ADR 0007, 0026
 
 ## Context

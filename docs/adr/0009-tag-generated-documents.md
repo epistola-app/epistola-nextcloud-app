@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Proposed
+- Status: Accepted
 - Related: 0003, 0005
 
 ## Context

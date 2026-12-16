@@ -18,18 +18,16 @@
 				<form v-else class="new-document__form" @submit.prevent="start">
 					<NcSelect v-model="template"
 						:input-label="t('epistola', 'Template')"
-						:options="templates"
+						:options="templateOptions"
 						:loading="loading"
-						:get-option-label="templateLabel"
 						:placeholder="t('epistola', 'Choose a template')"
 						:clearable="false" />
 
 					<NcSelect v-model="recipient"
 						:input-label="t('epistola', 'Recipient (optional)')"
-						:options="contacts"
+						:options="contactOptions"
 						:loading="searching"
 						:filterable="false"
-						:get-option-label="contactLabel"
 						:placeholder="t('epistola', 'Search your contacts')"
 						@search="search" />
 
@@ -78,16 +76,20 @@ const initial = loadState<{ folderId: number | null, folderPath: string | null }
 const templates = ref<TemplateChoice[]>([])
 const unavailable = ref<string[]>([])
 const loading = ref(true)
-const template = ref<TemplateChoice | null>(null)
+// NcSelect shows an option's `label` and does not pass a label function on.
+type Labelled<T> = T & { label: string }
+const template = ref<Labelled<TemplateChoice> | null>(null)
 const contacts = ref<ContactSummary[]>([])
 const searching = ref(false)
-const recipient = ref<ContactSummary | null>(null)
+const recipient = ref<Labelled<ContactSummary> | null>(null)
 const folder = ref<{ id: number, path: string } | null>(initial.folderId !== null && initial.folderPath !== null ? { id: initial.folderId, path: initial.folderPath } : null)
 const starting = ref(false)
 const error = ref('')
 
 const canStart = computed(() => template.value !== null && folder.value !== null && !starting.value)
 const severalConnections = computed(() => new Set(templates.value.map((c) => c.connectionId)).size > 1)
+const templateOptions = computed(() => templates.value.map((choice) => ({ ...choice, label: templateLabel(choice) })))
+const contactOptions = computed(() => contacts.value.map((contact) => ({ ...contact, label: contactLabel(contact) })))
 
 function templateLabel(choice: TemplateChoice): string {
 	const where = severalConnections.value ? `${choice.connectionLabel}: ${choice.catalogName}` : choice.catalogName

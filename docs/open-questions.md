@@ -30,12 +30,13 @@ than deleting it.
 ## Found while building
 
 Where the running Suite and the contract disagree. The app works around each,
-and says where in the code; each should be reported to the Suite.
+and says where in the code. Both were checked against the Suite's code and
+reported on 2026-12-16.
 
 | # | Finding | Where the app copes |
 | --- | --- | --- |
-| F1 | `listCatalogTemplates` lists each release with a `releaseId` that is not the release's id: a UUID (`01a27b78-…`) where `listCatalogReleases` and the job's items give `z5fejasv`. Addressing a release by it answers 404, though the contract says the two are the same. | `TemplateRelease::ref()` addresses a released release by its version. A draft has no version, so prefill for a draft deployed to an environment is still exposed. |
-| F2 | An empty collect batch reports `"lastSequence": null`. The contract types it as an integer that "equals the cursor position when the batch is empty". | The app never reads `lastSequence`: it acknowledges the sequence of the last result it handled. |
+| F1 | [epistola-suite#1596](https://github.com/epistola-app/epistola-suite/issues/1596): a defect in the Suite. `listCatalogTemplates` lists each release with a `releaseId` that is not the release's id: a UUID (`01a27b78-…`) where `listCatalogReleases` and the job's items give `z5fejasv`. Addressing a release by it answers 404, though the contract says the two are the same. | `TemplateRelease::ref()` addresses a released release by its version. A draft has no version, so prefill for a draft deployed to an environment is still exposed. |
+| F2 | [epistola-contract#146](https://github.com/epistola-app/epistola-contract/issues/146): more likely the contract's to fix. An empty collect batch reports `"lastSequence": null`. The contract types it as an integer that "equals the cursor position when the batch is empty", which has no single meaning since collect is partitioned. The Suite does it on purpose, and no official client reads the field. | The app never reads `lastSequence`: it acknowledges the sequence of the last result it handled. |
 
 ## The spike
 

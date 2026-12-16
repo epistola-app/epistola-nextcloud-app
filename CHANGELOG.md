@@ -29,3 +29,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Connections are a list keyed by id. The first release configures one.
 - A local development setup: Nextcloud with PostgreSQL and a collector, connected
   to a running Epistola Suite.
+- Tests of the Epistola client against the contract's mock server
+  (`mise run test:contract`): every request the app sends is one the contract
+  accepts.

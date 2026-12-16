@@ -22,3 +22,18 @@ run = [
 [tasks.format]
 description = "Format the PHP code"
 run = "bin/tool vendor/bin/php-cs-fixer fix"
+
+[tasks."test:contract"]
+description = "The Epistola client against the contract's mock server"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+version=$(sed -n "s/.*CONTRACT_VERSION = '\\(.*\\)'.*/\\1/p" lib/Epistola/ClientIdentity.php)
+# The mock server of the release candidate the Suite runs, until 2.2.0 is final.
+image=ghcr.io/epistola-app/epistola-contract/mock-server:${EPISTOLA_MOCK_TAG:-$version-rc.1}
+docker rm -f epistola-contract-mock >/dev/null 2>&1 || true
+docker run -d --name epistola-contract-mock -p 127.0.0.1:4010:4010 "$image" >/dev/null
+trap 'docker rm -f epistola-contract-mock >/dev/null 2>&1 || true' EXIT
+until curl -s -o /dev/null http://127.0.0.1:4010/tenants/acme/catalogs; do sleep 1; done
+EPISTOLA_MOCK_URL=http://host.containers.internal:4010 bin/tool vendor/bin/phpunit --testsuite integration
+"""

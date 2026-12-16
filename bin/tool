@@ -9,4 +9,7 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
 fi
 tty=()
 [ -t 1 ] && tty=(-t)
-exec docker run --rm "${tty[@]}" -v "$root":/app -v epistola-nextcloud-composer:/tmp/composer -w /app "$image" "$@"
+# The contract tests find the mock server through this variable (tests/Integration).
+env=()
+[ -n "${EPISTOLA_MOCK_URL:-}" ] && env=(-e "EPISTOLA_MOCK_URL=$EPISTOLA_MOCK_URL")
+exec docker run --rm "${tty[@]}" "${env[@]}" -v "$root":/app -v epistola-nextcloud-composer:/tmp/composer -w /app "$image" "$@"

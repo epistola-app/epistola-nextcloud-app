@@ -61,6 +61,9 @@ Allow this Nextcloud as a return URL of the application, such as
    Epistola divides the work between them. Two runs on one server do not
    overlap; the second stands aside.
 
+The API key stays with the server it was entered for: when the URL moves to
+another host, port or scheme, the key has to be entered again.
+
 ## When Epistola runs on the local network
 
 Nextcloud refuses outgoing requests to local and private addresses unless
@@ -82,6 +85,7 @@ Epistola and its last error. The settings page shows the same.
 | Documents never arrive | Is the cron job running, as the web server's user? `epistola:connection:list` shows when the collector last reached Epistola. |
 | "Epistola refused the document" when starting | Usually the return URL: allow this Nextcloud's address in Epistola. |
 | The test says the key may not read catalogs | A permission is missing from the key's application. |
+| A user is told their storage is full | A document needs room in the folder it goes to: at least 1 MB to start one, and its own size to be saved. One that did not fit stays in Epistola. |
 | A user is told a document could not be created | Their notification carries a reference: the request id. Epistola has the reason. |
 
 Logs name a document by Epistola's request id, never by user or folder: where a

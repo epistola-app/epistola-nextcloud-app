@@ -20,6 +20,7 @@ use OCA\Epistola\Epistola\Model\InteractionTrigger;
 use OCA\Epistola\Generation\DocumentStarter;
 use OCA\Epistola\Generation\GenerationMode;
 use OCA\Epistola\Generation\InvalidDestination;
+use OCA\Epistola\Generation\NoRoom;
 use OCA\Epistola\Generation\StartDocument;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCA\Epistola\Template\TemplateCatalogue;
@@ -44,6 +45,7 @@ final class DocumentStarterTest extends TestCase {
 	private FakeEpistola $epistola;
 	private DestinationSealer $sealer;
 	private ?Folder $folder;
+	private bool $full = false;
 	private string $language = 'nl_NL';
 	private IUser $user;
 	private ConnectionRepository $connections;
@@ -94,6 +96,8 @@ final class DocumentStarterTest extends TestCase {
 
 		$writer = $this->createStub(DocumentWriter::class);
 		$writer->method('chosenFolder')->willReturnCallback(fn (IUser $u, int $id): ?Folder => $id === 85 ? $this->folder : null);
+
+		$writer->method('isFull')->willReturnCallback(fn (): bool => $this->full);
 
 		$urls = $this->createStub(IURLGenerator::class);
 		$urls->method('linkToRouteAbsolute')->willReturnCallback(static fn (string $route, array $p): string => "http://nc.example/apps/epistola/return/{$p['connectionId']}");
@@ -182,5 +186,15 @@ final class DocumentStarterTest extends TestCase {
 	public function testATemplateNotOfferedToTheUserIsRefused(): void {
 		$this->expectException(TemplateNotOffered::class);
 		$this->starter()->start($this->user, new StartDocument('default', CatalogRef::fromString(self::CATALOG), 'secret', 85, null, GenerationMode::Interactive));
+	}
+
+	public function testAFullStorageIsRefusedBeforeEpistolaIsAsked(): void {
+		$this->full = true;
+		try {
+			$this->starter()->start($this->user, $this->command());
+			$this->fail('A document that cannot be saved was started');
+		} catch (NoRoom) {
+			$this->assertSame([], $this->epistola->generated);
+		}
 	}
 }

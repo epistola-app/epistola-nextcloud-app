@@ -41,13 +41,17 @@ class DocumentStarter {
 	) {
 	}
 
-	public function start(IUser $user, StartDocument $command): StartedDocument {
+	public function start(IUser $user, #[\SensitiveParameter] StartDocument $command): StartedDocument {
 		$choice = $this->catalogue->resolve($user, $command->connectionId, $command->catalog, $command->templateKey);
 		$connection = $this->connections->get($choice->connectionId);
 
 		$folder = $this->writer->chosenFolder($user, $command->folderId);
 		if ($folder === null) {
 			throw new InvalidDestination('The folder does not exist, or you cannot create files in it.');
+		}
+		if ($this->writer->isFull($folder)) {
+			// Before anyone fills in a form for a document that cannot be saved.
+			throw new NoRoom('There is not enough storage left in the folder.');
 		}
 
 		$recipient = $command->recipientId !== null ? $this->contacts->find($command->recipientId) : null;

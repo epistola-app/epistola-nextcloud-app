@@ -23,7 +23,7 @@ final class ConnectionRepositoryTest extends TestCase {
 		$repository->save(self::connection());
 
 		$read = $repository->get('default');
-		$this->assertSame('epk_secret', $read->apiKey);
+		$this->assertSame('epk_secret', $read->apiKey());
 		$this->assertSame('production', $read->environment);
 		$this->assertSame('Gemeente Voorbeeld', $read->organisation->name);
 	}
@@ -41,7 +41,7 @@ final class ConnectionRepositoryTest extends TestCase {
 		$repository = new ConnectionRepository($config);
 		$repository->save(self::connection());
 		$repository->save(self::connection(key: ''));
-		$this->assertSame('epk_secret', $repository->get('default')->apiKey);
+		$this->assertSame('epk_secret', $repository->get('default')->apiKey());
 	}
 
 	public function testSavingAgainReplacesRatherThanAdds(): void {
@@ -67,5 +67,26 @@ final class ConnectionRepositoryTest extends TestCase {
 	public function testAConnectionWithoutAnAbsoluteUrlIsRefused(): void {
 		$this->expectException(InvalidConnection::class);
 		new Connection('default', 'x', 'epistola.example', 'acme', 'k', null, new OrganisationDetails());
+	}
+
+	public function testTheStoredKeyIsNotSentToAnotherServer(): void {
+		[$config] = InMemoryAppConfig::create($this);
+		$repository = new ConnectionRepository($config);
+		$repository->save(self::connection());
+		$at = static fn (string $url, string $key): Connection => new Connection('default', 'x', $url, 'acme', $key, null, new OrganisationDetails());
+
+		// The same server, written differently or on another path, keeps it.
+		$repository->save($at('https://EPISTOLA.example:443/other/api', ''));
+		$this->assertSame('epk_secret', $repository->get('default')->apiKey());
+
+		foreach (['https://evil.example/api', 'http://epistola.example/api', 'https://epistola.example:8443/api'] as $url) {
+			try {
+				$repository->save($at($url, ''));
+				$this->fail("The key was kept for $url");
+			} catch (InvalidConnection) {
+				$this->assertStringStartsWith('https://EPISTOLA.example', $repository->get('default')->baseUrl);
+			}
+		}
+		$this->assertSame('epk_new', $repository->save($at('https://evil.example/api', 'epk_new'))->apiKey());
 	}
 }

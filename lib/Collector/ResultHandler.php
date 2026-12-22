@@ -15,6 +15,7 @@ use OCA\Epistola\Notification\NotificationSender;
 use OCA\Epistola\Storage\DocumentTagger;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCA\Epistola\Storage\FilenameBuilder;
+use OCA\Epistola\Support\Failure;
 use OCP\Files\NotEnoughSpaceException;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -79,7 +80,7 @@ class ResultHandler {
 			if ($e->isTransient()) {
 				throw new TransientFailure('Could not download a generated document', 0, $e);
 			}
-			$this->logger->error('Epistola refused the download of a generated document', ['requestId' => $result->requestId, 'exception' => $e]);
+			$this->logger->error('Epistola refused the download of a generated document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 			$this->notifications->documentFailed($user, $result->templateKey, $result->requestId);
 			return Outcome::Reported;
 		}
@@ -90,9 +91,9 @@ class ResultHandler {
 			// Retrying would block every result behind this one until someone
 			// frees space. The user is told instead.
 			$this->logger->warning('A generated document did not fit in the user\'s quota', ['requestId' => $result->requestId]);
-			$this->notifications->documentFailed($user, $result->templateKey, $result->requestId);
+			$this->notifications->documentDidNotFit($user, $result->templateKey, $result->requestId);
 			return Outcome::Reported;
-		} catch (\Exception $e) {
+		} catch (\Throwable $e) {
 			throw new TransientFailure('Could not write a generated document', 0, $e);
 		} finally {
 			if (is_resource($content)) {
@@ -104,15 +105,19 @@ class ResultHandler {
 			$this->tagger->tag($file, $result->catalog->catalogKey, $result->templateKey);
 		} catch (\Throwable $e) {
 			// The document is delivered; a missing tag is not worth a second copy.
-			$this->logger->warning('Could not tag a generated document', ['requestId' => $result->requestId, 'exception' => $e]);
+			$this->logger->warning('Could not tag a generated document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 		}
-		$this->notifications->documentReady($user, $file, $this->writer->displayPath($user, $folder), $result->requestId);
+		try {
+			$this->notifications->documentReady($user, $file, $this->writer->displayPath($user, $folder), $result->requestId);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not announce a delivered document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
+		}
 
 		if ($connection->deleteAfterDownload) {
 			try {
 				$api->delete($result->documentId);
 			} catch (EpistolaException|EpistolaUnavailable $e) {
-				$this->logger->warning('Could not delete a delivered document from Epistola', ['requestId' => $result->requestId, 'exception' => $e]);
+				$this->logger->warning('Could not delete a delivered document from Epistola', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 			}
 		}
 		return Outcome::Delivered;
@@ -124,10 +129,15 @@ class ResultHandler {
 	 */
 	public function giveUp(Connection $connection, CollectedResult $result): Outcome {
 		$this->logger->error('A generated document could not be delivered after repeated attempts; it is given up', ['requestId' => $result->requestId]);
-		$destination = $this->sealer->unseal($result->correlationId);
-		$user = $destination !== null && $destination->connectionId === $connection->id ? $this->users->get($destination->userId) : null;
-		if ($user instanceof IUser) {
-			$this->notifications->documentFailed($user, $result->templateKey, $result->requestId);
+		try {
+			$destination = $this->sealer->unseal($result->correlationId);
+			$user = $destination !== null && $destination->connectionId === $connection->id ? $this->users->get($destination->userId) : null;
+			if ($user instanceof IUser) {
+				$this->notifications->documentFailed($user, $result->templateKey, $result->requestId);
+			}
+		} catch (\Throwable $e) {
+			// Giving up must always succeed, or this result blocks the rest after all.
+			$this->logger->error('Could not tell a user their document was given up', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 		}
 		return Outcome::Reported;
 	}

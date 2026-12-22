@@ -15,7 +15,9 @@ use OCA\Epistola\Generation\GenerationMode;
 use OCA\Epistola\Generation\InvalidDestination;
 use OCA\Epistola\Generation\JobNotFound;
 use OCA\Epistola\Generation\JobTracker;
+use OCA\Epistola\Generation\NoRoom;
 use OCA\Epistola\Generation\StartDocument;
+use OCA\Epistola\Support\Failure;
 use OCA\Epistola\Template\TemplateCatalogue;
 use OCA\Epistola\Template\TemplateNotOffered;
 use OCP\AppFramework\Controller;
@@ -60,7 +62,7 @@ final class ApiController extends Controller {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	#[FrontpageRoute(verb: 'POST', url: '/api/documents')]
-	public function start(string $connectionId, string $catalog, string $templateKey, int $folderId, ?string $recipientId = null): JSONResponse {
+	public function start(string $connectionId, string $catalog, string $templateKey, #[\SensitiveParameter] int $folderId, #[\SensitiveParameter] ?string $recipientId = null): JSONResponse {
 		try {
 			$started = $this->starter->start($this->user(), new StartDocument(
 				$connectionId,
@@ -74,8 +76,10 @@ final class ApiController extends Controller {
 			return $this->problem(Http::STATUS_NOT_FOUND, $this->l->t('This template is not available.'));
 		} catch (InvalidDestination) {
 			return $this->problem(Http::STATUS_BAD_REQUEST, $this->l->t('Choose a folder you can create files in.'));
+		} catch (NoRoom) {
+			return $this->problem(Http::STATUS_INSUFFICIENT_STORAGE, $this->l->t('There is not enough storage left in this folder. Free up space, or choose another folder.'));
 		} catch (CannotSeal $e) {
-			$this->logger->error('Could not seal a destination', ['exception' => $e]);
+			$this->logger->error('Could not seal a destination', ['error' => Failure::describe($e)]);
 			return $this->problem(Http::STATUS_INTERNAL_SERVER_ERROR, $this->l->t('The document could not be started. Ask your administrator to check the Epistola app.'));
 		} catch (EpistolaException|EpistolaUnavailable $e) {
 			return $this->epistolaProblem($e);
@@ -108,7 +112,7 @@ final class ApiController extends Controller {
 	}
 
 	private function epistolaProblem(EpistolaException|EpistolaUnavailable $e): JSONResponse {
-		$this->logger->warning('An Epistola call failed', ['exception' => $e]);
+		$this->logger->warning('An Epistola call failed', ['error' => Failure::describe($e)]);
 		if ($e instanceof EpistolaException && $e->status === Http::STATUS_UNPROCESSABLE_ENTITY && $e->detail !== null) {
 			// Epistola explains what it refused, such as a return URL it does not allow.
 			return $this->problem(Http::STATUS_BAD_GATEWAY, $this->l->t('Epistola refused the document: %s', [$e->detail]));

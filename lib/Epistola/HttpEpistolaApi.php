@@ -25,9 +25,8 @@ use OCP\Http\Client\LocalServerException;
  * The Epistola API over Nextcloud's HTTP client (ADR 0006).
  *
  * Nextcloud's client is used rather than a bundled one, so the app brings no
- * second Guzzle into the server's process. It refuses private addresses by
- * default; Epistola usually lives on an internal network, and its address is set
- * by an admin, never by a user, so this client allows them.
+ * second Guzzle into the server's process. It refuses private addresses unless
+ * the administrator allows them for the whole server, and this client follows that.
  */
 final class HttpEpistolaApi implements EpistolaApi {
 	private const JSON = 'application/vnd.epistola.v2+json';
@@ -85,7 +84,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 		return $schema;
 	}
 
-	public function generate(GenerationRequest $request): Submission {
+	public function generate(#[\SensitiveParameter] GenerationRequest $request): Submission {
 		$body = $this->json($this->send('POST', '/documents/generate', [
 			'headers' => ['Content-Type' => self::JSON],
 			'body' => json_encode($request->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
@@ -138,14 +137,24 @@ final class HttpEpistolaApi implements EpistolaApi {
 			'stream' => true,
 		]);
 		$body = $response->getBody();
-		if (is_resource($body)) {
-			return $body;
-		}
+		// Buffered, on disk when it is large, so the whole document is known to have
+		// arrived, and its size with it, before anything is written for the user.
 		$stream = fopen('php://temp', 'r+b');
 		if ($stream === false) {
 			throw new EpistolaUnavailable('Could not buffer a downloaded document');
 		}
-		fwrite($stream, (string)$body);
+		if (is_resource($body)) {
+			$size = stream_copy_to_stream($body, $stream);
+			fclose($body);
+		} else {
+			$size = fwrite($stream, (string)$body);
+		}
+		$announced = $response->getHeader('Content-Length');
+		$encoded = $response->getHeader('Content-Encoding') !== '';
+		if ($size === false || $size === 0 || (!$encoded && ctype_digit($announced) && $size < (int)$announced)) {
+			fclose($stream);
+			throw new EpistolaUnavailable('A document did not download completely');
+		}
 		rewind($stream);
 		return $stream;
 	}
@@ -229,10 +238,10 @@ final class HttpEpistolaApi implements EpistolaApi {
 	}
 
 	/** @param array<string, mixed> $options */
-	private function send(string $method, string $path, array $options = []): IResponse {
+	private function send(string $method, string $path, #[\SensitiveParameter] array $options = []): IResponse {
 		$url = $this->connection->apiBase() . '/tenants/' . rawurlencode($this->connection->tenant) . $path;
 		$options['headers'] = ($options['headers'] ?? []) + [
-			'Authorization' => 'ApiKey ' . $this->connection->apiKey,
+			'Authorization' => 'ApiKey ' . $this->connection->apiKey(),
 			'Accept' => self::JSON . ', ' . self::PROBLEM,
 			'User-Agent' => $this->identity->userAgent(),
 			'X-EP-Node-Id' => $this->identity->nodeId(),
@@ -251,10 +260,10 @@ final class HttpEpistolaApi implements EpistolaApi {
 			};
 		} catch (\LogicException $e) {
 			throw $e;
-		} catch (LocalServerException $e) {
-			throw new EpistolaUnavailable('Nextcloud does not connect to local addresses unless allow_local_remote_servers is set', 0, $e);
+		} catch (LocalServerException) {
+			throw new EpistolaUnavailable('Nextcloud does not connect to local addresses unless allow_local_remote_servers is set', localAddress: true);
 		} catch (\Exception $e) {
-			throw new EpistolaUnavailable('Epistola could not be reached: ' . $e->getMessage(), 0, $e);
+			throw new EpistolaUnavailable('Epistola could not be reached: ' . $e->getMessage());
 		}
 
 		if ($response->getStatusCode() >= 400) {

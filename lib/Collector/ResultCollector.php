@@ -9,8 +9,8 @@ use OCA\Epistola\Epistola\EpistolaApi;
 use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\EpistolaUnavailable;
+use OCA\Epistola\Support\Failure;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Http\Client\LocalServerException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
  * collector listening most of the time without a daemon.
  *
  * A result is acknowledged once it is handled, whatever became of it, and not
- * before. A result that fails for a reason that may pass stops the connection's
+ * before. A result that fails, for whatever reason, stops the connection's
  * batch, so nothing after it is acknowledged past it; after [MAX_ATTEMPTS] it is
  * given up so it does not block the rest for ever.
  */
@@ -106,7 +106,10 @@ class ResultCollector {
 		$handled = 0;
 		do {
 			try {
-				$batch = $state['api']->collect($state['ack'], self::BATCH_SIZE);
+				// Acknowledged once, not on every call: Epistola applies it to all the
+				// partitions this node has at that moment, which may by then include
+				// some of a node that stopped, with results nobody has handled yet.
+				$batch = $state['api']->collect($state['ack'] !== $state['sent'] ? $state['ack'] : null, self::BATCH_SIZE);
 			} catch (EpistolaException|EpistolaUnavailable $e) {
 				$this->unreachable($connection, $e, $report);
 				return null;
@@ -114,15 +117,14 @@ class ResultCollector {
 			$state['sent'] = $state['ack'];
 			$this->status->contacted($connection->id);
 
+			// A sequence below the last one is no repeat: it comes with a partition
+			// taken over from another node, and still has to be delivered.
 			foreach ($batch->results as $result) {
-				if ($state['ack'] !== null && $result->sequence <= $state['ack']) {
-					continue;
-				}
 				try {
 					$outcome = $this->handler->handle($connection, $state['api'], $result);
-				} catch (TransientFailure $e) {
+				} catch (\Throwable $e) {
 					$attempts = $this->status->failedAttempt($connection->id, $result->sequence);
-					$this->logger->warning('Could not deliver a generated document; it will be tried again', ['connection' => $connection->id, 'requestId' => $result->requestId, 'attempt' => $attempts, 'exception' => $e]);
+					$this->logger->warning('Could not deliver a generated document; it will be tried again', ['connection' => $connection->id, 'requestId' => $result->requestId, 'attempt' => $attempts, 'error' => Failure::describe($e)]);
 					if ($attempts < self::MAX_ATTEMPTS) {
 						$this->status->failed($connection->id, 'A document could not be delivered and will be tried again.');
 						$report->errors[$connection->id] = 'A document could not be delivered and will be tried again.';
@@ -164,10 +166,10 @@ class ResultCollector {
 	private function unreachable(Connection $connection, \Throwable $e, CollectorReport $report): void {
 		$message = match (true) {
 			$e instanceof EpistolaException => sprintf('Epistola answered %d %s', $e->status, $e->title ?? ''),
-			$e->getPrevious() instanceof LocalServerException => 'Nextcloud does not connect to local addresses; set allow_local_remote_servers.',
+			$e instanceof EpistolaUnavailable && $e->localAddress => 'Nextcloud does not connect to local addresses; set allow_local_remote_servers.',
 			default => 'Epistola could not be reached.',
 		};
-		$this->logger->warning('Could not collect generation results from Epistola', ['connection' => $connection->id, 'exception' => $e]);
+		$this->logger->warning('Could not collect generation results from Epistola', ['connection' => $connection->id, 'error' => Failure::describe($e)]);
 		$this->status->failed($connection->id, trim($message));
 		$report->errors[$connection->id] = trim($message);
 	}

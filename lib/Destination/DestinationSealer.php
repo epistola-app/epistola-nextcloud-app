@@ -24,7 +24,7 @@ class DestinationSealer {
 	) {
 	}
 
-	public function seal(Destination $destination): string {
+	public function seal(#[\SensitiveParameter] Destination $destination): string {
 		$plaintext = json_encode(
 			[$destination->connectionId, $destination->userId, $destination->folderId, $destination->row],
 			JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,

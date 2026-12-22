@@ -18,7 +18,7 @@ class EpistolaException extends \RuntimeException {
 		parent::__construct(trim(($title ?? 'Epistola refused the request') . ($detail !== null ? ': ' . $detail : '')) . " (HTTP $status)");
 	}
 
-	public static function fromResponse(int $status, string $body): self {
+	public static function fromResponse(int $status, #[\SensitiveParameter] string $body): self {
 		$problem = json_decode($body, true);
 		if (!is_array($problem)) {
 			return new self($status, null, null, null);

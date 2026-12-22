@@ -42,6 +42,7 @@ final class ResultHandlerTest extends TestCase {
 	/** @var list<string> */
 	private array $tagged = [];
 	private ?\Exception $writeFailure = null;
+	private ?\Exception $notificationFailure = null;
 	private ?IUser $user;
 
 	protected function setUp(): void {
@@ -87,8 +88,11 @@ final class ResultHandlerTest extends TestCase {
 		});
 
 		$notifications = $this->createStub(NotificationSender::class);
-		foreach (['documentReady', 'documentFailed', 'formExpired'] as $method) {
+		foreach (['documentReady', 'documentFailed', 'documentDidNotFit', 'formExpired'] as $method) {
 			$notifications->method($method)->willReturnCallback(function () use ($method): void {
+				if ($this->notificationFailure !== null) {
+					throw $this->notificationFailure;
+				}
 				$this->notified[] = $method;
 			});
 		}
@@ -170,7 +174,8 @@ final class ResultHandlerTest extends TestCase {
 		$this->writeFailure = new NotEnoughSpaceException();
 		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
 		$this->assertSame(Outcome::Reported, $outcome);
-		$this->assertSame(['documentFailed'], $this->notified);
+		$this->assertSame(['documentDidNotFit'], $this->notified);
+		$this->assertSame([], $this->epistola->deleted, 'the document stays in Epistola');
 	}
 
 	public function testADownloadEpistolaRefusesForGoodIsReported(): void {
@@ -196,5 +201,14 @@ final class ResultHandlerTest extends TestCase {
 		$this->assertNotSame([], $this->logger->records);
 		$this->assertStringNotContainsString('alice', $this->logger->text());
 		$this->assertStringNotContainsString('gone', $this->logger->text());
+	}
+
+	public function testANotificationThatFailsUndoesNothing(): void {
+		$this->notificationFailure = new \RuntimeException('notifications are down');
+		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
+		$this->assertSame(Outcome::Delivered, $outcome);
+		$this->assertSame(['document-5'], $this->epistola->deleted);
+
+		$this->assertSame(Outcome::Reported, $this->handler()->giveUp($this->connection, FakeEpistola::result(6, $this->sealedFor())));
 	}
 }

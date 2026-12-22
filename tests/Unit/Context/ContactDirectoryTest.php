@@ -6,6 +6,7 @@ namespace OCA\Epistola\Tests\Unit\Context;
 
 use OCA\Epistola\Context\ContactDirectory;
 use OCP\Contacts\IManager;
+use OCP\Share\IManager as ShareManager;
 use PHPUnit\Framework\TestCase;
 
 final class ContactDirectoryTest extends TestCase {
@@ -44,7 +45,7 @@ final class ContactDirectoryTest extends TestCase {
 			['UID'] => $pattern === 'b0b-uid' ? [self::CONTACT] : [],
 			default => [self::CONTACT],
 		});
-		$directory = new ContactDirectory($contacts);
+		$directory = new ContactDirectory($contacts, $this->sharing(true));
 
 		$summary = $directory->search('bob')[0];
 		$this->assertSame('Bob de Vries', $directory->find($summary->id)?->name);
@@ -54,6 +55,28 @@ final class ContactDirectoryTest extends TestCase {
 		$contacts = $this->createStub(IManager::class);
 		$contacts->method('isEnabled')->willReturn(true);
 		$contacts->method('search')->willReturn([self::CONTACT]);
-		$this->assertNull((new ContactDirectory($contacts))->find('8:b0b-uid'));
+		$this->assertNull((new ContactDirectory($contacts, $this->sharing(true)))->find('8:b0b-uid'));
+	}
+
+	private function sharing(bool $fullMatch): ShareManager {
+		$sharing = $this->createStub(ShareManager::class);
+		$sharing->method('allowEnumerationFullMatch')->willReturn($fullMatch);
+		return $sharing;
+	}
+
+	public function testBothLookupsFollowTheServersRulesOnFindingColleagues(): void {
+		foreach ([true, false] as $fullMatch) {
+			$asked = [];
+			$contacts = $this->createStub(IManager::class);
+			$contacts->method('isEnabled')->willReturn(true);
+			$contacts->method('search')->willReturnCallback(static function (string $pattern, array $properties, array $options) use (&$asked): array {
+				$asked[] = [$options['enumeration'] ?? null, $options['fullmatch'] ?? null];
+				return [];
+			});
+			$directory = new ContactDirectory($contacts, $this->sharing($fullMatch));
+			$directory->search('bob');
+			$directory->find('1:bob');
+			$this->assertSame([[false, $fullMatch], [false, $fullMatch]], $asked);
+		}
 	}
 }

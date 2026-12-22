@@ -57,9 +57,15 @@ Allow this Nextcloud as a return URL of the application, such as
        */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
 
    Each run listens for up to 280 seconds, so with a run every five minutes a
-   collector is almost always there. On more than one server, run it on each:
-   Epistola divides the work between them. Two runs on one server do not
-   overlap; the second stands aside.
+   collector is almost always there. Two runs on one server do not overlap; the
+   second stands aside.
+
+   Run it on **one server, with a hostname that does not change**, also when
+   Nextcloud itself runs on several. Epistola can divide the work between
+   collectors, but may skip a result when one of them stops or returns under
+   another hostname
+   ([epistola-suite#1610](https://github.com/epistola-app/epistola-suite/issues/1610)).
+   In containers, set the hostname of the one that runs the collector.
 
 The API key stays with the server it was entered for: when the URL moves to
 another host, port or scheme, the key has to be entered again.

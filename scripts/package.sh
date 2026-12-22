@@ -31,7 +31,8 @@ rm -rf "$out"
 mkdir -p "$out/$app"
 # What the server needs, and what the licence asks to travel with it. Nextcloud
 # autoloads lib/ itself; the app has no runtime Composer dependencies.
-cp -R appinfo lib templates img LICENSE LICENSES CHANGELOG.md README.md "$out/$app/"
+cp -R appinfo lib templates img LICENSE LICENSES README.md "$out/$app/"
+python3 scripts/changelog.py packaged "$version" > "$out/$app/CHANGELOG.md"
 mkdir -p "$out/$app/js"
 find js -maxdepth 1 -type f -name '*.mjs' -exec cp {} "$out/$app/js/" \;
 

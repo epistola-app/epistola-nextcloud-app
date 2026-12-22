@@ -87,13 +87,25 @@ again (step 3).
    a Suite with the demo data, and commit `screenshots/`. The run goes through
    the whole flow, so it fails if any step of it is broken. `info.xml` points the
    App Store at these files on `main`.
-4. Turn `## [Unreleased]` in `CHANGELOG.md` into the version and date.
+4. Run `scripts/changelog.py release 0.1.0`: it moves the fragments under
+   `changelog/unreleased/` into a dated section of `CHANGELOG.md`. Replace the
+   placeholder with a summary of one to three sentences; the release workflow
+   refuses a version without one. Update `softwareVersion` and `releaseDate` in
+   `publiccode.yml`.
 5. Merge that, then publish a GitHub release whose tag is the version with a `v`
    in front: `v0.1.0`.
 
 `.github/workflows/release.yml` then checks the tag against `info.xml`, builds
 and signs the tarball, attaches it to the release as `epistola-0.1.0.tar.gz`, and
 publishes it on the App Store.
+
+### A beta
+
+A version with a suffix, such as `0.1.0-beta.1` with tag `v0.1.0-beta.1`, is a
+pre-release to the App Store: only a Nextcloud on the beta, daily or git
+update channel is offered it. Without the suffix, every Nextcloud 35 is. The App
+Store takes a pre-release's notes from an `[Unreleased]` section, so
+`scripts/package.sh` gives its section that heading in the tarball.
 
 ## Trying a package
 

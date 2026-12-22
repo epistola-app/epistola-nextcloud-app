@@ -1,0 +1,9 @@
+# What runs with the repository's tokens or signs a release, and what decides
+# what ships: the workflows, the dependency policy, the scripts and the licence.
+.github/ @sdegroot
+renovate.json @sdegroot
+.gitleaks.toml @sdegroot
+scripts/ @sdegroot
+LICENSE @sdegroot
+LICENSES/ @sdegroot
+REUSE.toml @sdegroot

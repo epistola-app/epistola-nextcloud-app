@@ -43,6 +43,9 @@ mise run test              # PHPUnit, in the tools container (bin/tool)
 mise run lint              # php-cs-fixer --dry-run and Psalm
 mise run format            # php-cs-fixer
 pnpm typecheck && pnpm build
+mise run changelog         # check the changelog fragments and print them
+mise run secrets           # gitleaks over the whole history
+mise run licences          # REUSE
 local/setup.sh             # local Nextcloud on :8080 against a Suite on :4000
 ```
 
@@ -55,7 +58,9 @@ rather than relax the policy.
 
 - **Conventional Commits.** The body says *why*, and records what turned out to
   be wrong as readily as what was built.
-- **Update `CHANGELOG.md`** with every notable change.
+- **Add a changelog fragment** under `changelog/unreleased/` with every notable
+  change ([`changelog/README.md`](changelog/README.md)). `CHANGELOG.md` holds
+  released history only; nobody edits it by hand.
 - **ADRs for material decisions**: product, architecture, security, reliability,
   delivery. `Proposed` is a legitimate status for a design not yet built.
 - **Label what is inferred.** Nextcloud's ExApp and template documentation is

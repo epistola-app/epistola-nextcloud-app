@@ -1,0 +1,35 @@
+name: Security scan
+
+# Finds vulnerabilities disclosed after a dependency was merged. The app ships
+# its JavaScript dependencies inside js/, so those are audited for production
+# only; it ships no Composer packages, but a vulnerable tool still runs in CI.
+# A failing run is the alert: GitHub mails whoever last changed the schedule.
+on:
+  schedule:
+    # Off the hour: GitHub delays schedules at the top of the hour.
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: node pnpm
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: JavaScript the app ships
+        run: pnpm audit --prod --audit-level high
+      - name: Composer packages CI runs
+        if: ${{ !cancelled() }}
+        run: composer audit --locked

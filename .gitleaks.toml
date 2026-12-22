@@ -1,0 +1,16 @@
+# gitleaks configuration: https://github.com/gitleaks/gitleaks
+#
+# The bundled rules, plus one for Epistola API keys. Real secrets are never
+# committed: the release secrets live in 1Password (docs/releasing.md), and an
+# API key is set in Nextcloud's settings or through EPISTOLA_API_KEY.
+
+[extend]
+useDefault = true
+
+# Epistola API keys: `epk_` and 43 URL-safe base64 characters (32 random bytes).
+# Caught wherever they appear, not only where the default rules see an assignment.
+[[rules]]
+id = "epistola-api-key"
+description = "Epistola API key"
+regex = '''\bepk_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["epk_"]

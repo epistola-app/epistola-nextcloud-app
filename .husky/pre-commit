@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Blocks secrets from entering a commit: scans the staged changes only, with the
+# gitleaks version mise.toml pins. CI scans the whole history as the hard gate,
+# since a hook can be skipped with --no-verify.
+if command -v mise >/dev/null 2>&1; then
+  mise exec -- gitleaks git --staged --no-banner --redact
+else
+  echo "mise not found: skipping the local secret scan; CI still scans." >&2
+fi

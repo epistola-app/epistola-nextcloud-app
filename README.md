@@ -87,8 +87,8 @@ Start the Epistola Suite on port 4000 from its own checkout first (see
 `local/setup.sh` for the command), then:
 
 ```bash
-mise install            # Node and pnpm
-mise run setup          # PHP and JavaScript dependencies
+mise install            # Node, pnpm, gitleaks and reuse
+mise run setup          # PHP and JavaScript dependencies, and the Git hooks
 mise run test           # PHP unit tests
 mise run lint           # formatting and static analysis
 pnpm typecheck && pnpm build
@@ -127,7 +127,8 @@ In production the collector runs from the web server user's crontab (see
     src/                   the Vue pages: start, return, admin, and the Files menu entry
     tests/                 PHPUnit tests; fixtures captured from a running Suite
     local/                 the tools container and the local Nextcloud setup
-    scripts/               packaging, screenshots, info.xml validation, the changelog check
+    changelog/unreleased/  one file per notable change; see changelog/README.md
+    scripts/               packaging, screenshots, info.xml validation, the changelog
     screenshots/           the App Store screenshots, taken by scripts/screenshots.mjs
     docs/admin.md          installing, configuring and running it, for administrators
     docs/releasing.md      how a release reaches the App Store
@@ -136,6 +137,9 @@ In production the collector runs from the web server user's crontab (see
     docs/features.md       what the app offers organisations, in phases
     docs/open-questions.md what must be proven before or while building
     docs/research/         what Nextcloud offers an app, with sources
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change, and
+[SECURITY.md](SECURITY.md) how to report a vulnerability.
 
 ## Related repositories
 

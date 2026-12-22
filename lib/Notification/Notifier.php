@@ -57,6 +57,14 @@ final class Notifier implements INotifier {
 					'reference' => ['type' => 'highlight', 'id' => 'reference', 'name' => $notification->getObjectId()],
 				]);
 				return $notification;
+			case NotificationSender::DOCUMENT_DID_NOT_FIT:
+				self::subject($notification, $l->t('A document from template {template} could not be saved: your storage is full'), [
+					'template' => ['type' => 'highlight', 'id' => 'template', 'name' => (string)($parameters['template'] ?? '')],
+				]);
+				$notification->setRichMessage($l->t('Free up space and create the document again. Your administrator can find it in Epistola by this reference: {reference}'), [
+					'reference' => ['type' => 'highlight', 'id' => 'reference', 'name' => $notification->getObjectId()],
+				]);
+				return $notification;
 			case NotificationSender::FORM_EXPIRED:
 				self::subject($notification, $l->t('The form for a document from template {template} expired before it was submitted'), [
 					'template' => ['type' => 'highlight', 'id' => 'template', 'name' => (string)($parameters['template'] ?? '')],

@@ -64,13 +64,19 @@ class ConnectionRepository {
 
 	/**
 	 * Adds or replaces a connection. An empty key keeps the stored one, so the
-	 * settings page never has to send a key back to the browser.
+	 * settings page never has to send a key back to the browser. Not when the URL
+	 * moves to another server, though: the key would be sent there, to whoever
+	 * runs it, by someone who may not know the key.
 	 */
 	public function save(Connection $connection): Connection {
-		if ($connection->apiKey === '') {
-			$connection = $connection->withApiKey($this->storedKey($connection->id));
+		if ($connection->apiKey() === '') {
+			$key = $this->storedKey($connection->id);
+			if ($key !== '' && self::server($connection->baseUrl) !== self::server($this->storedUrl($connection->id))) {
+				throw new InvalidConnection('Enter the API key again: the URL points at another server.');
+			}
+			$connection = $connection->withApiKey($key);
 		} else {
-			$this->appConfig->setValueString(Application::APP_ID, $this->keyName($connection->id), $connection->apiKey, sensitive: true);
+			$this->appConfig->setValueString(Application::APP_ID, $this->keyName($connection->id), $connection->apiKey(), sensitive: true);
 		}
 
 		$list = array_values(array_filter(
@@ -110,6 +116,23 @@ class ConnectionRepository {
 			'organisation' => $connection->organisation->toArray(),
 			'deleteAfterDownload' => $connection->deleteAfterDownload,
 		];
+	}
+
+	private function storedUrl(string $id): string {
+		foreach ($this->appConfig->getValueArray(Application::APP_ID, self::KEY_LIST) as $stored) {
+			if (is_array($stored) && ($stored['id'] ?? null) === $id && is_string($stored['baseUrl'] ?? null)) {
+				return $stored['baseUrl'];
+			}
+		}
+		return '';
+	}
+
+	/** Scheme, host and port: what decides who receives the key. */
+	private static function server(string $url): string {
+		$parts = parse_url($url);
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+		return $scheme . '://' . strtolower($parts['host'] ?? '') . ':' . $port;
 	}
 
 	private function storedKey(string $id): string {

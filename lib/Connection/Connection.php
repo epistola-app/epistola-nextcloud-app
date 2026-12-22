@@ -20,7 +20,8 @@ final readonly class Connection {
 		public string $label,
 		public string $baseUrl,
 		public string $tenant,
-		public string $apiKey,
+		#[\SensitiveParameter]
+		private string $apiKey,
 		public ?string $environment,
 		public OrganisationDetails $organisation,
 		public bool $deleteAfterDownload = true,
@@ -45,7 +46,12 @@ final readonly class Connection {
 		return $this->apiKey !== '';
 	}
 
-	public function withApiKey(string $apiKey): self {
+	/** Not a public property: whatever dumps this object, such as a log, must not show it. */
+	public function apiKey(): string {
+		return $this->apiKey;
+	}
+
+	public function withApiKey(#[\SensitiveParameter] string $apiKey): self {
 		return new self($this->id, $this->label, $this->baseUrl, $this->tenant, $apiKey, $this->environment, $this->organisation, $this->deleteAfterDownload);
 	}
 }

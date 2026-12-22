@@ -31,7 +31,7 @@ final class ConnectionList extends Command {
 			$status = $this->status->get($c->id);
 			$table->addRow([
 				$c->id, $c->label, $c->baseUrl, $c->tenant, $c->environment ?? '-',
-				$c->apiKey !== '' ? 'set' : 'missing',
+				$c->apiKey() !== '' ? 'set' : 'missing',
 				$status['lastContactAt'] !== null ? date('c', $status['lastContactAt']) : 'never',
 				$status['lastError'] ?? '-',
 			]);

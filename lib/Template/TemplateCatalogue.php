@@ -10,6 +10,7 @@ use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\EpistolaUnavailable;
 use OCA\Epistola\Epistola\Model\CatalogRef;
+use OCA\Epistola\Support\Failure;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IUser;
@@ -52,7 +53,7 @@ class TemplateCatalogue {
 			try {
 				array_push($templates, ...$this->ofConnection($connection));
 			} catch (EpistolaException|EpistolaUnavailable $e) {
-				$this->logger->warning('Could not list the templates of an Epistola connection', ['connection' => $connection->id, 'exception' => $e]);
+				$this->logger->warning('Could not list the templates of an Epistola connection', ['connection' => $connection->id, 'error' => Failure::describe($e)]);
 				$unavailable[] = $connection->label;
 			}
 		}

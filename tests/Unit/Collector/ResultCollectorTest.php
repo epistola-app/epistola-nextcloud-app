@@ -18,6 +18,7 @@ use OCA\Epistola\Epistola\Model\CollectedResult;
 use OCA\Epistola\Tests\Support\FakeEpistola;
 use OCA\Epistola\Tests\Support\InMemoryAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IConfig;
 use OCP\ITempManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -25,7 +26,7 @@ use Psr\Log\NullLogger;
 final class ResultCollectorTest extends TestCase {
 	private FakeEpistola $epistola;
 	private Connection $connection;
-	/** @var array<int, list<Outcome|TransientFailure>> what the handler does with each sequence, in turn */
+	/** @var array<int, list<Outcome|\Throwable>> what the handler does with each sequence, in turn */
 	private array $script = [];
 	/** @var list<int> */
 	private array $handled = [];
@@ -47,7 +48,7 @@ final class ResultCollectorTest extends TestCase {
 			$this->handled[] = $result->sequence;
 			$this->script[$result->sequence] ??= [];
 			$next = array_shift($this->script[$result->sequence]) ?? Outcome::Delivered;
-			if ($next instanceof TransientFailure) {
+			if ($next instanceof \Throwable) {
 				throw $next;
 			}
 			return $next;
@@ -65,8 +66,14 @@ final class ResultCollectorTest extends TestCase {
 
 		[$config] = InMemoryAppConfig::create($this);
 		$this->status = new CollectorStatus($config, $time);
-		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, new CollectorLock($temp), $this->status, $time, $pause, new NullLogger());
+		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, new CollectorLock($temp, self::instance('a')), $this->status, $time, $pause, new NullLogger());
 		$this->collector = ($this->build)($pause);
+	}
+
+	private static function instance(string $id): IConfig {
+		$config = self::createStub(IConfig::class);
+		$config->method('getSystemValueString')->willReturn($id);
+		return $config;
 	}
 
 	private function feed(int ...$sequences): void {
@@ -163,7 +170,7 @@ final class ResultCollectorTest extends TestCase {
 	public function testASecondCollectorForTheSameConnectionStandsAside(): void {
 		$temp = $this->createStub(ITempManager::class);
 		$temp->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
-		$first = new CollectorLock($temp);
+		$first = new CollectorLock($temp, self::instance('a'));
 		$this->assertTrue($first->acquire('default'));
 		try {
 			$this->feed(1);
@@ -172,6 +179,57 @@ final class ResultCollectorTest extends TestCase {
 			$this->assertSame([], $this->handled);
 		} finally {
 			$first->release('default');
+		}
+	}
+
+	public function testAnUnexpectedErrorIsAlsoGivenUpSoItNeverBlocksTheRest(): void {
+		$this->feed(1, 2);
+		$this->script[1] = array_fill(0, ResultCollector::MAX_ATTEMPTS, new \TypeError('a bug in a storage app'));
+		for ($run = 0; $run < ResultCollector::MAX_ATTEMPTS; $run++) {
+			$this->collector->run([$this->connection], 0);
+		}
+		$this->assertSame(2, $this->epistola->cursor);
+	}
+
+	public function testAnAcknowledgementIsSentOnce(): void {
+		$this->feed(1);
+		$this->collector->run([$this->connection], 30);
+
+		$this->assertGreaterThan(3, count($this->epistola->acknowledgements));
+		$this->assertSame([1], array_values(array_filter($this->epistola->acknowledgements, is_int(...))));
+	}
+
+	public function testAResultOfAPartitionTakenOverIsDeliveredThoughItsSequenceIsLower(): void {
+		$this->feed(100);
+		$takenOver = false;
+		$pause = $this->createStub(Pause::class);
+		$pause->method('for')->willReturnCallback(function (float $seconds) use (&$takenOver): void {
+			$this->now += (int)ceil($seconds);
+			if (!$takenOver) {
+				// Another node stopped: its partition, with its own cursor, comes here.
+				$takenOver = true;
+				$this->epistola->cursor = 0;
+				$this->epistola->feed = [];
+				$this->feed(50);
+			}
+		});
+		(($this->build)($pause))->run([$this->connection], 30);
+
+		$this->assertSame([100, 50], $this->handled);
+		$this->assertSame(50, $this->epistola->cursor);
+	}
+
+	public function testTwoNextcloudsOnOneHostDoNotShareALock(): void {
+		$temp = $this->createStub(ITempManager::class);
+		$temp->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
+		$first = new CollectorLock($temp, self::instance('a'));
+		$second = new CollectorLock($temp, self::instance('b'));
+		try {
+			$this->assertTrue($first->acquire('default'));
+			$this->assertTrue($second->acquire('default'));
+		} finally {
+			$first->release('default');
+			$second->release('default');
 		}
 	}
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Collector;
 
+use OCP\IConfig;
 use OCP\ITempManager;
 
 /**
@@ -20,6 +21,7 @@ class CollectorLock {
 
 	public function __construct(
 		private readonly ITempManager $temp,
+		private readonly IConfig $config,
 	) {
 	}
 
@@ -27,7 +29,9 @@ class CollectorLock {
 		if (isset($this->held[$connectionId])) {
 			return true;
 		}
-		$path = rtrim($this->temp->getTempBaseDir(), '/') . '/epistola-collector-' . $connectionId . '.lock';
+		// Named after the instance: several Nextclouds on one host share a temporary folder.
+		$instance = $this->config->getSystemValueString('instanceid', 'nextcloud');
+		$path = rtrim($this->temp->getTempBaseDir(), '/') . '/epistola-collector-' . $instance . '-' . $connectionId . '.lock';
 		$handle = @fopen($path, 'c');
 		if ($handle === false) {
 			throw new \RuntimeException('Cannot open the collector lock file');

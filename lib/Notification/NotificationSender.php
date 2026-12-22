@@ -17,6 +17,7 @@ use OCP\Notification\IManager;
 class NotificationSender {
 	public const DOCUMENT_READY = 'document_ready';
 	public const DOCUMENT_FAILED = 'document_failed';
+	public const DOCUMENT_DID_NOT_FIT = 'document_did_not_fit';
 	public const FORM_EXPIRED = 'form_expired';
 
 	public function __construct(
@@ -35,6 +36,10 @@ class NotificationSender {
 
 	public function documentFailed(IUser $user, string $templateKey, string $requestId): void {
 		$this->send($user, $requestId, self::DOCUMENT_FAILED, ['template' => $templateKey]);
+	}
+
+	public function documentDidNotFit(IUser $user, string $templateKey, string $requestId): void {
+		$this->send($user, $requestId, self::DOCUMENT_DID_NOT_FIT, ['template' => $templateKey]);
 	}
 
 	public function formExpired(IUser $user, string $templateKey, string $requestId): void {

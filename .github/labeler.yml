@@ -1,0 +1,16 @@
+# Labels applied to a pull request by the files it changes: https://github.com/actions/labeler
+backend:
+  - changed-files:
+      - any-glob-to-any-file: ["lib/**", "templates/**", "appinfo/**", "composer.*"]
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: ["src/**", "package.json", "pnpm-lock.yaml", "vite.config.ts"]
+
+infrastructure:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", ".husky/**", "scripts/**", "local/**", "bin/**", "compose.yaml", "mise.toml", "renovate.json"]
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "*.md"]

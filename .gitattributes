@@ -1,0 +1,8 @@
+# Text is stored and checked out with LF line endings, whatever the platform.
+* text=auto eol=lf
+
+# Byte-exact: fixtures captured from a running Suite are evidence.
+tests/fixtures/** -text
+
+*.gz binary
+*.png binary

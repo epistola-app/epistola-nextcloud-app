@@ -9,3 +9,6 @@
 .phpunit.result.cache
 .phpunit.cache/
 /screenshots/failed.png
+/.husky/node_modules/
+/.husky/package-lock.json
+__pycache__/

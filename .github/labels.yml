@@ -1,0 +1,86 @@
+# The source of truth for this repository's labels, synced by
+# .github/workflows/labels.yml: a label not listed here is deleted.
+# Names and colours are epistola-suite's where both have the label.
+
+# Type
+- name: "bug"
+  color: "d73a4a"
+  description: "Something isn't working"
+- name: "feature"
+  color: "28a745"
+  description: "New feature request"
+- name: "documentation"
+  color: "0075ca"
+  description: "Documentation improvements"
+- name: "question"
+  color: "d876e3"
+  description: "Further information is requested"
+- name: "breaking change"
+  color: "b60205"
+  description: "Introduces breaking changes"
+
+# Priority
+- name: "priority: critical"
+  color: "b60205"
+  description: "Must be fixed ASAP"
+- name: "priority: high"
+  color: "d93f0b"
+  description: "High priority issue"
+- name: "priority: low"
+  color: "fef2c0"
+  description: "Low priority issue"
+
+# Status
+- name: "status: blocked"
+  color: "d73a4a"
+  description: "Blocked by another issue or external factor"
+- name: "status: in progress"
+  color: "fbca04"
+  description: "Currently being worked on"
+- name: "status: needs review"
+  color: "1d76db"
+  description: "Needs code review"
+- name: "status: needs triage"
+  color: "ededed"
+  description: "Needs initial assessment"
+
+# Component, applied by .github/labeler.yml
+- name: "backend"
+  color: "f9a825"
+  description: "The PHP app"
+- name: "frontend"
+  color: "00bcd4"
+  description: "The Vue pages and the Files menu"
+- name: "infrastructure"
+  color: "666666"
+  description: "CI, scripts and the local setup"
+
+# Dependencies and changelog; Renovate and CI use these
+- name: "dependencies"
+  color: "0366d6"
+  description: "Dependency updates"
+- name: "security"
+  color: "b60205"
+  description: "A vulnerability, or a fix for one"
+- name: "no-changelog"
+  color: "ededed"
+  description: "Nothing here concerns someone upgrading: CI asks for no changelog fragment"
+
+# Contributors
+- name: "good first issue"
+  color: "7057ff"
+  description: "Good for newcomers"
+- name: "help wanted"
+  color: "0e8a16"
+  description: "Extra attention needed"
+
+# Resolution
+- name: "duplicate"
+  color: "cccccc"
+  description: "This issue or pull request already exists"
+- name: "invalid"
+  color: "e4e669"
+  description: "This doesn't seem right"
+- name: "wontfix"
+  color: "ffffff"
+  description: "This will not be worked on"

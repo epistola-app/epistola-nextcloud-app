@@ -1,0 +1,60 @@
+# Dependency directories
+node_modules/
+vendor/
+.pnpm-store/
+.yarn/
+
+# Build outputs and generated artifacts
+build/
+dist/
+out/
+coverage/
+**/build/
+**/dist/
+**/out/
+
+# IDE, editor, and assistant-local state
+.idea/
+.vscode/
+.run/
+.claude/worktrees/
+.codex/
+
+# Local environment, credentials, and runtime state
+.env
+.env.*
+*.local
+.local/
+*.keystore
+*.p12
+*.pem
+*.key
+*.crt
+*.cert
+
+# Logs, reports, and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+.DS_Store
+logs/
+tmp/
+temp/
+
+# Large binary artifacts
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.7z
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+

@@ -1,0 +1,73 @@
+# Standard: https://yml.publiccode.tools/
+# Add softwareVersion and releaseDate with the first release.
+publiccodeYmlVersion: "0"
+
+name: Epistola for Nextcloud
+url: "https://github.com/epistola-app/epistola-nextcloud-app"
+logo: img/epistola-logo.svg
+
+platforms:
+  - web
+
+categories:
+  - document-management
+  - office
+
+developmentStatus: beta
+
+softwareType: addon
+
+description:
+  en:
+    shortDescription: >-
+      Create documents from Epistola templates inside Nextcloud, straight into your files.
+
+    longDescription: |
+      A Nextcloud app that starts a letter or decision from an Epistola template
+      in the folder a person is working in. The template is filled with what
+      Nextcloud already knows, such as the person and the contact they pick;
+      Epistola's form asks for the rest; and the finished PDF arrives in the
+      folder, tagged, with a notification.
+
+      Nextcloud stores no jobs: the destination of each document travels with it,
+      sealed, so Epistola never learns which user or folder it belongs to. An
+      administrator connects the app to an Epistola application and runs its
+      collector from cron.
+
+    features:
+      - Start a document from the app or from the New menu in Files
+      - Prefill from the user's profile, their contacts and the organisation
+      - Complete the document on Epistola's own form, with a preview
+      - Deliver the PDF to the chosen folder, tagged and with a notification
+      - Generate documents from the command line
+
+    documentation: "https://github.com/epistola-app/epistola-nextcloud-app/blob/main/docs/admin.md"
+
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Epistola Nederland B.V.
+
+maintenance:
+  type: internal
+  contacts:
+    - name: Sander de Groot
+      affiliation: Epistola Nederland B.V.
+
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - en
+
+dependsOn:
+  open:
+    - name: Nextcloud
+      versionMin: "35"
+      versionMax: "35"
+      optional: false
+    - name: Epistola Suite
+      versionMin: "2.2.0"
+      optional: false
+
+organisation:
+  name: Epistola Nederland B.V.
+  uri: "https://github.com/epistola-app"

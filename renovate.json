@@ -1,0 +1,74 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "labels": ["dependencies"],
+  "timezone": "Europe/Amsterdam",
+  "prHourlyLimit": 5,
+  "prConcurrentLimit": 10,
+  "minimumReleaseAge": "7 days",
+  "vulnerabilityAlerts": {
+    "description": "A fix for a known vulnerability does not wait out minimumReleaseAge.",
+    "minimumReleaseAge": null,
+    "labels": ["dependencies", "security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "groupName": "all non-major dependencies",
+    "groupSlug": "non-major"
+  },
+  "packageRules": [
+    {
+      "description": "Minor and patch updates in one pull request, merged by Renovate once CI is green. Majors each get their own, and a human.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "non-major",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "The toolchain in a pull request of its own, never automerged: it can change what compiles, or how code is checked.",
+      "matchPackageNames": ["node", "pnpm", "php", "docker.io/library/php", "composer", "docker.io/library/composer", "typescript", "vimeo/psalm", "nextcloud/coding-standard"],
+      "groupName": "toolchain",
+      "groupSlug": "toolchain",
+      "automerge": false
+    },
+    {
+      "description": "The Nextcloud the app is developed and type-checked against: the image and its API stubs move together, never automerged.",
+      "matchPackageNames": ["docker.io/library/nextcloud", "nextcloud/ocp"],
+      "groupName": "nextcloud",
+      "groupSlug": "nextcloud",
+      "automerge": false
+    },
+    {
+      "description": "A new Nextcloud major is a decision: test against it, then raise max-version in appinfo/info.xml (docs/releasing.md).",
+      "matchPackageNames": ["docker.io/library/nextcloud", "nextcloud/ocp"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The Epistola contract's mock server, never automerged: a bump goes with ClientIdentity::CONTRACT_VERSION and mise.toml, and someone reads what changed in the contract.",
+      "matchPackageNames": ["ghcr.io/epistola-app/epistola-contract/mock-server"],
+      "groupName": "epistola-contract",
+      "groupSlug": "epistola-contract",
+      "automerge": false
+    },
+    {
+      "description": "GitHub Actions in one pull request, never automerged: an action runs with the workflow's token, and the release workflow holds the signing key.",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["github-tags", "github-releases"],
+      "groupName": "github-actions",
+      "groupSlug": "github-actions",
+      "automerge": false
+    },
+    {
+      "description": "TypeScript stays on 6 until Volar supports 7.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Vite stays on 7 while @nextcloud/vite-config requires it as a peer.",
+      "matchPackageNames": ["vite"],
+      "allowedVersions": "<8"
+    }
+  ]
+}

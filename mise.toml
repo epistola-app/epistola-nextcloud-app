@@ -3,10 +3,17 @@
 [tools]
 node = "24"
 pnpm = "12.29.0"
+gitleaks = "8.30.1"
+"pipx:reuse" = { version = "6.3.0", extras = "charset-normalizer" }
 
 [tasks.setup]
-description = "Install PHP and JavaScript dependencies"
-run = ["bin/tool composer install", "pnpm install"]
+description = "Install PHP and JavaScript dependencies, and the Git hooks"
+run = [
+  "bin/tool composer install",
+  "pnpm install",
+  "npm install --prefix .husky --no-audit --no-fund",
+  "git config core.hooksPath .husky",
+]
 
 [tasks.test]
 description = "PHP unit tests"
@@ -38,6 +45,22 @@ trap 'docker rm -f epistola-contract-mock >/dev/null 2>&1 || true' EXIT
 until curl -s -o /dev/null http://127.0.0.1:4010/tenants/acme/catalogs; do sleep 1; done
 EPISTOLA_MOCK_URL=http://host.containers.internal:4010 bin/tool vendor/bin/phpunit --testsuite integration
 """
+
+[tasks.secrets]
+description = "Scan the whole Git history for committed secrets"
+run = "gitleaks git --no-banner --redact --exit-code 1"
+
+[tasks.licences]
+description = "Check that every file has a licence"
+run = "reuse --no-multiprocessing lint"
+
+[tasks.changelog]
+description = "Check the changelog fragments and print them as they will read"
+run = [
+  "python3 -m unittest scripts/test_changelog.py",
+  "scripts/changelog.py check",
+  "scripts/changelog.py render",
+]
 
 [tasks.package]
 description = "Build the tarball a Nextcloud server installs (build/artifacts/epistola.tar.gz)"

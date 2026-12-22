@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Epistola\Context;
 
 use OCP\Contacts\IManager;
+use OCP\Share\IManager as ShareManager;
 
 /**
  * The user's contacts, as recipients (ADR 0008). Reads through Nextcloud's
@@ -18,7 +19,18 @@ class ContactDirectory {
 
 	public function __construct(
 		private readonly IManager $contacts,
+		private readonly ShareManager $sharing,
 	) {
+	}
+
+	/**
+	 * Colleagues in the system address book are found by an exact match only, and
+	 * not at all when the administrator turned that off for sharing.
+	 *
+	 * @return array{enumeration: false, fullmatch: bool}
+	 */
+	private function privacy(): array {
+		return ['enumeration' => false, 'fullmatch' => $this->sharing->allowEnumerationFullMatch()];
 	}
 
 	/** @return list<ContactSummary> */
@@ -27,7 +39,7 @@ class ContactDirectory {
 			return [];
 		}
 		$found = [];
-		foreach ($this->contacts->search($pattern, ['FN', 'EMAIL', 'ORG'], ['limit' => $limit, 'enumeration' => false]) as $entry) {
+		foreach ($this->contacts->search($pattern, ['FN', 'EMAIL', 'ORG'], ['limit' => $limit] + $this->privacy()) as $entry) {
 			if (!is_array($entry) || !is_string($entry['UID'] ?? null)) {
 				continue;
 			}
@@ -48,7 +60,7 @@ class ContactDirectory {
 		if ($uid === '' || !$this->contacts->isEnabled()) {
 			return null;
 		}
-		foreach ($this->contacts->search($uid, ['UID'], ['strict_search' => true, 'limit' => 5]) as $entry) {
+		foreach ($this->contacts->search($uid, ['UID'], ['strict_search' => true, 'limit' => 5] + $this->privacy()) as $entry) {
 			if (is_array($entry) && ($entry['UID'] ?? null) === $uid && (string)($entry['addressbook-key'] ?? '') === $addressBook) {
 				return self::address($entry);
 			}

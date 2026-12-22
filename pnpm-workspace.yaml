@@ -3,6 +3,10 @@ allowBuilds:
   esbuild: true
   core-js: false
   '@parcel/watcher': false
+# webdav pins a minimatch with GHSA-hqmv-qgp3-jx75 and GHSA-c859-jr93-m5j4; drop
+# this once webdav, which @nextcloud/files brings in, moves on.
+overrides:
+  webdav>minimatch: ^11.0.8
 minimumReleaseAgeExclude:
   - '@nextcloud/l10n@3.5.0'
   - vue-tsc@3.4.2

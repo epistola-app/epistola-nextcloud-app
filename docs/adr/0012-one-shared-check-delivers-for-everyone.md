@@ -2,7 +2,7 @@
 
 Date: 2026-12-29
 
-- Status: Proposed
+- Status: Accepted
 - Related: 0003, 0004, 0005, 0007
 
 ## Context
@@ -32,8 +32,12 @@ wait on start it.** No status request is made per document.
 2. **A check that finds nothing tries to deliver.** It takes the connection's
    lease. If another holds it, the page hears "not yet" at once. If it gets it,
    it collects, and delivers every result the feed returns, whoever it is for.
-3. **Downloads go one at a time**, one per document, as the contract has it, and
-   so do the deletions that follow.
+3. **Downloads go one at a time**, one per document, as the contract has it.
+   Epistola's copies are deleted one at a time as well, after the results are
+   acknowledged and the lease is given back, so only the page that delivered waits
+   for that. One turn's deletions can therefore run beside the next turn's
+   downloads. A process that dies in between leaves copies for Epistola's own
+   retention to remove.
 4. **The lease is one row per connection in Nextcloud's database**: held until a
    moment. It is taken with a single conditional `UPDATE`, which only one request
    can win, on any number of servers. The holder extends it with every document
@@ -62,6 +66,10 @@ wait on start it.** No status request is made per document.
     five attempts, as before, but no sooner than twenty minutes after the first, and
     pages wait thirty seconds after a failure. Otherwise a restart of Epistola would
     lose a document within ten seconds.
+12. **A busy database is tried again, and no transaction is left open.** Nextcloud's
+    tagging does not roll back when a statement in it fails. Without this, one such
+    failure made the release of the lease fail as well, and everyone waited two
+    minutes for it to run out.
 
 ## Consequences
 
@@ -78,7 +86,7 @@ wait on start it.** No status request is made per document.
   others' names, folders and documents never enter its response.
 - In a peak the last person waits for those before them.
 - This amends ADR 0003 (who runs the collector, and the node id) and ADR 0007
-  (how the return page learns the outcome) once accepted.
+  (how the return page learns the outcome).
 
 ## Measured, and still to prove
 
@@ -100,6 +108,16 @@ and a hundred pages waited as the return page does:
 - A collecting process killed after 13 of 100 documents lost and doubled nothing.
   The pages went on when the lease had run out, and the last one was told 144
   seconds after the kill. The interrupted download was the only one made twice.
+- With another program writing to SQLite every 3 ms, a first version told 2 of 100
+  people and then stood still, with its lease held. That is where point 12 comes
+  from; with it, all 100 were told within 16 seconds. The runs in the table did not
+  show the fault, although they had it.
+- Deleting Epistola's copies afterwards rather than in between made no measurable
+  difference here: the last page was told after 15.0 and 14.9 seconds, against 15.0
+  and 15.9, with deletions of 20 ms. It is kept because a copy now stays until its
+  result is acknowledged, and a slow deletion holds up nobody else's document.
+- With both changes, two more runs on PostgreSQL (one web server) told all 100 after
+  14.6 and 15.5 seconds, and all 200 documents carried both tags.
 - With server-side encryption on, all documents arrived, were encrypted on disk and
   readable to their owners.
 - In a browser: a document was shown 0.7 seconds after it was finished, without a

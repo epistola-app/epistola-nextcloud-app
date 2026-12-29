@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Storage;
 
+use OCA\Epistola\Support\BusyDatabase;
 use OCP\Files\File;
 use OCP\SystemTag\ISystemTagManager;
 use OCP\SystemTag\ISystemTagObjectMapper;
@@ -21,15 +22,18 @@ class DocumentTagger {
 	public function __construct(
 		private readonly ISystemTagManager $tags,
 		private readonly ISystemTagObjectMapper $mapper,
+		private readonly BusyDatabase $database,
 	) {
 	}
 
 	public function tag(File $file, string $catalogKey, string $templateKey): void {
-		$ids = [];
-		foreach ([self::TAG, self::TAG . ':' . $catalogKey . '/' . $templateKey] as $name) {
-			$ids[] = $this->tagId($name);
-		}
-		$this->mapper->assignTags((string)$file->getId(), 'files', $ids);
+		$this->database->retry(function () use ($file, $catalogKey, $templateKey): void {
+			$ids = [];
+			foreach ([self::TAG, self::TAG . ':' . $catalogKey . '/' . $templateKey] as $name) {
+				$ids[] = $this->tagId($name);
+			}
+			$this->mapper->assignTags((string)$file->getId(), 'files', $ids);
+		});
 	}
 
 	private function tagId(string $name): string {

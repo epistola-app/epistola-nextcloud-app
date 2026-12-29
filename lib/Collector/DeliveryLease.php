@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Collector;
 
+use OCA\Epistola\Support\BusyDatabase;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -28,6 +29,7 @@ class DeliveryLease {
 	public function __construct(
 		private readonly IDBConnection $db,
 		private readonly ITimeFactory $time,
+		private readonly BusyDatabase $database,
 	) {
 	}
 
@@ -106,6 +108,6 @@ class DeliveryLease {
 		if ($release) {
 			$qb->set('holder', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL));
 		}
-		return $qb->executeStatement() === 1;
+		return $this->database->retry(static fn (): int => $qb->executeStatement()) === 1;
 	}
 }

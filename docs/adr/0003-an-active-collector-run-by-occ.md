@@ -118,3 +118,17 @@ minutes. Nextcloud starts the next run after five regardless.
 **A collector on each server is not harmless**, as the decision says: Epistola
 can skip results when partitions move between collectors (epistola-suite#1610).
 Until that is fixed, run the command on one server, the one that runs cron.
+
+## Second amendment, 2026-12-29
+
+ADR 0012 replaces who runs the collector, and with it most of the amendment above:
+
+- The pages people wait on run it, one at a time per connection. No crontab line or
+  service is needed for delivery within seconds.
+- The background job delivers what is waiting and stops; it no longer listens.
+- All servers of one Nextcloud are one node to Epistola, and a lease in the database
+  lets one of them collect at a time.
+- `occ epistola:collect` stays, for trying things out and delivering by hand.
+
+Unchanged: Nextcloud stores no jobs, the cursor lives in Epistola, and a result is
+acknowledged only when it is handled.

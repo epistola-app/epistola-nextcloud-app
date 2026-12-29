@@ -34,6 +34,8 @@ final class ResultCollectorTest extends TestCase {
 	/** Seconds that handling one result takes. */
 	private int $handlingTakes = 0;
 	private ?int $loseLeaseAfter = null;
+	/** @var list<array{ids: list<string>, cursor: int, held: bool}> */
+	private array $deletions = [];
 	private ResultCollector $collector;
 	/** @var \Closure(Pause): ResultCollector */
 	private \Closure $build;
@@ -58,6 +60,11 @@ final class ResultCollectorTest extends TestCase {
 			return $next;
 		});
 		$handler->method('giveUp')->willReturn(Outcome::Reported);
+		$handler->method('deleteDelivered')->willReturnCallback(function ($api, array $ids): void {
+			if ($ids !== []) {
+				$this->deletions[] = ['ids' => $ids, 'cursor' => $this->epistola->cursor, 'held' => ($this->lease->rows['default']['holder'] ?? null) !== null];
+			}
+		});
 
 		$time = $this->createStub(ITimeFactory::class);
 		$time->method('getTime')->willReturnCallback(fn (): int => $this->now);
@@ -263,5 +270,34 @@ final class ResultCollectorTest extends TestCase {
 
 		$this->assertSame([1, 2], $this->handled);
 		$this->assertSame(0, $this->epistola->cursor, 'the process that took over acknowledges');
+	}
+
+	public function testCopiesAreDeletedOnceAcknowledgedAndTheLeaseIsFree(): void {
+		$this->feed(1, 2, 3, 4);
+		$this->script[2] = [Outcome::Reported];
+		$this->script[3] = [Outcome::AlreadyDelivered];
+		$this->collector->turn($this->connection);
+
+		$this->assertSame([['ids' => ['document-1', 'document-3', 'document-4'], 'cursor' => 4, 'held' => false]], $this->deletions, 'not the one its user did not get');
+	}
+
+	public function testACopyStaysUntilItsResultIsAcknowledged(): void {
+		$this->feed(1, 2);
+		$this->loseLeaseAfter = 1;
+		$this->collector->turn($this->connection);
+		$this->assertSame([], $this->deletions);
+	}
+
+	public function testListeningDeletesWhenNothingWaits(): void {
+		$this->feed(1);
+		$this->collector->run([$this->connection], 30);
+		$this->assertSame([['ids' => ['document-1'], 'cursor' => 1, 'held' => true]], $this->deletions, 'once, and not only when it stops');
+	}
+
+	public function testAConnectionThatKeepsDocumentsDeletesNone(): void {
+		$this->connection = new Connection('default', 'Demo', 'https://epistola.example/api', 'demo', 'epk', null, new OrganisationDetails(), false);
+		$this->feed(1);
+		$this->collector->turn($this->connection);
+		$this->assertSame([], $this->deletions);
 	}
 }

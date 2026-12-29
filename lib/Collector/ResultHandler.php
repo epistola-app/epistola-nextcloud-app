@@ -16,6 +16,7 @@ use OCA\Epistola\Storage\ActingUser;
 use OCA\Epistola\Storage\DocumentTagger;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCA\Epistola\Storage\FilenameBuilder;
+use OCA\Epistola\Support\BusyDatabase;
 use OCA\Epistola\Support\Failure;
 use OCP\Files\NotEnoughSpaceException;
 use OCP\IUser;
@@ -37,6 +38,7 @@ class ResultHandler {
 		private readonly DocumentTagger $tagger,
 		private readonly NotificationSender $notifications,
 		private readonly ActingUser $actingUser,
+		private readonly BusyDatabase $database,
 		private readonly LoggerInterface $logger,
 	) {
 	}
@@ -55,14 +57,14 @@ class ResultHandler {
 		}
 
 		return match ($result->state) {
-			JobState::Completed => $this->actingUser->run($user, fn (): Outcome => $this->deliver($connection, $api, $result, $user, $destination->folderId)),
+			JobState::Completed => $this->actingUser->run($user, fn (): Outcome => $this->database->clean(fn (): Outcome => $this->deliver($api, $result, $user, $destination->folderId))),
 			JobState::Failed => $this->reportFailure($user, $result),
 			JobState::Cancelled => $this->reportCancellation($user, $result),
 			default => $this->skipUnknown($result),
 		};
 	}
 
-	private function deliver(Connection $connection, EpistolaApi $api, CollectedResult $result, IUser $user, int $folderId): Outcome {
+	private function deliver(EpistolaApi $api, CollectedResult $result, IUser $user, int $folderId): Outcome {
 		if ($result->documentId === null) {
 			$this->logger->warning('A completed generation result names no document', ['requestId' => $result->requestId]);
 			return Outcome::Skipped;
@@ -115,14 +117,28 @@ class ResultHandler {
 			$this->logger->warning('Could not announce a delivered document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 		}
 
-		if ($connection->deleteAfterDownload) {
+		return Outcome::Delivered;
+	}
+
+	/**
+	 * Deletes Epistola's copies of delivered documents, one by one. One that stays
+	 * is not worth failing for: Epistola's own retention removes it in the end.
+	 *
+	 * @param list<string> $documentIds
+	 */
+	public function deleteDelivered(EpistolaApi $api, array $documentIds): void {
+		foreach ($documentIds as $documentId) {
 			try {
-				$api->delete($result->documentId);
-			} catch (EpistolaException|EpistolaUnavailable $e) {
-				$this->logger->warning('Could not delete a delivered document from Epistola', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
+				$api->delete($documentId);
+			} catch (EpistolaException $e) {
+				if ($e->status !== 404) {
+					$this->logger->warning('Could not delete a delivered document from Epistola', ['documentId' => $documentId, 'error' => Failure::describe($e)]);
+				}
+			} catch (EpistolaUnavailable $e) {
+				$this->logger->warning('Could not delete delivered documents from Epistola', ['error' => Failure::describe($e)]);
+				return;
 			}
 		}
-		return Outcome::Delivered;
 	}
 
 	/**

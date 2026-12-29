@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "labels": ["dependencies"],
+  "labels": ["dependencies", "no-changelog"],
   "timezone": "Europe/Amsterdam",
   "prHourlyLimit": 5,
   "prConcurrentLimit": 10,
@@ -9,7 +9,7 @@
   "vulnerabilityAlerts": {
     "description": "A fix for a known vulnerability does not wait out minimumReleaseAge.",
     "minimumReleaseAge": null,
-    "labels": ["dependencies", "security"]
+    "labels": ["dependencies", "security", "no-changelog"]
   },
   "lockFileMaintenance": {
     "enabled": true,

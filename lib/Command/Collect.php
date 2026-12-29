@@ -12,8 +12,9 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * The collector (ADR 0003). Run by cron every few minutes, as the web server's
- * user, with a runtime just short of the interval:
+ * The collector (ADR 0003), beside the background job that needs no setup: for
+ * delivery within seconds at any time. Run by cron every few minutes, as the web
+ * server's user, with a runtime just short of the interval:
  *
  *     /5 * * * *  php occ epistola:collect --max-runtime=280
  */

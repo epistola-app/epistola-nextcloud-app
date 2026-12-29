@@ -12,7 +12,7 @@ means the decision was taken, not that it has been built.
 | --- | --- | --- |
 | 0001 | [A Nextcloud app of its own, not a Bridge](0001-a-nextcloud-app-of-its-own.md) | Accepted |
 | 0002 | [A classic PHP app, not an External App](0002-a-classic-php-app-not-an-external-app.md) | Accepted |
-| 0003 | [An active collector, run by occ](0003-an-active-collector-run-by-occ.md) | Accepted |
+| 0003 | [An active collector, run by occ](0003-an-active-collector-run-by-occ.md) | Accepted, amended 2026-12-29 |
 | 0004 | [The destination travels sealed in the correlation id](0004-the-destination-travels-sealed-in-the-correlation-id.md) | Accepted, amended 2026-12-16 |
 | 0005 | [One Epistola application per connection](0005-one-epistola-application-per-connection.md) | Accepted, amended 2026-12-16 |
 | 0006 | [A small PHP client inside the app](0006-a-small-php-client-inside-the-app.md) | Accepted |

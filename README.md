@@ -64,7 +64,7 @@ it as an app instead ([ADR 0001](docs/adr/0001-a-nextcloud-app-of-its-own.md)).
  │ browser ─────── Epistola's form ────────────────▶ │ person completes     │
  │        ◀─────── returnUrl ───────────────────────  │ renders the PDF      │
  │                                              │    │                      │
- │ occ epistola:collect (cron) ────────────────────▶ │ collect feed         │
+ │ background job (Nextcloud's cron) ──────────────▶ │ collect feed         │
  │        │ unseals the destination             │    │                      │
  │        ▼ writes the PDF, notifies the user   │    │                      │
  └──────────────────────────────────────────────┘    └──────────────────────┘
@@ -74,8 +74,8 @@ it as an app instead ([ADR 0001](docs/adr/0001-a-nextcloud-app-of-its-own.md)).
   `correlationId` ([ADR 0004](docs/adr/0004-the-destination-travels-sealed-in-the-correlation-id.md)).
 - **Complete:** the person finishes the document on Epistola's form
   ([ADR 0007](docs/adr/0007-complete-documents-on-epistolas-form.md)).
-- **Collect:** an occ command, run from cron, listens to Epistola's result feed,
-  so there is no job table and no polling per job
+- **Collect:** a background job, and optionally an occ command, listens to
+  Epistola's result feed, so there is no job table and no polling per job
   ([ADR 0003](docs/adr/0003-an-active-collector-run-by-occ.md)).
 
 See [`docs/architecture.md`](docs/architecture.md) for the flows in detail.
@@ -114,10 +114,9 @@ docker compose exec -u www-data nextcloud php occ epistola:generate alice \
 Nextcloud logs `dns_get_record(): A temporary server error occurred` for
 `host.containers.internal`, which only the hosts file knows. It is harmless.
 
-In production the collector runs from the web server user's crontab (see
-[`docs/admin.md`](docs/admin.md) for the rest of the setup):
-
-    */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
+In production Nextcloud's own background jobs deliver the documents. The local
+setup runs `occ epistola:collect` in a container instead, which delivers within
+seconds ([`docs/admin.md`](docs/admin.md)).
 
 ## Repository layout
 

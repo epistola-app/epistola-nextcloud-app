@@ -44,9 +44,15 @@
 				</NcButton>
 			</div>
 
-			<h3>{{ t('epistola', 'Collector') }}</h3>
+			<h3>{{ t('epistola', 'Delivery') }}</h3>
 			<p class="epistola-admin__hint">
-				{{ t('epistola', 'Finished documents are delivered by a command that cron runs:') }}
+				{{ t('epistola', 'Nextcloud\'s background jobs deliver finished documents, usually within a few minutes.') }}
+			</p>
+			<NcNoteCard v-if="!cron" type="warning">
+				{{ t('epistola', 'Background jobs do not run from cron on this Nextcloud, so documents can arrive late. Choose Cron under Administration settings, Basic settings.') }}
+			</NcNoteCard>
+			<p class="epistola-admin__hint">
+				{{ t('epistola', 'Optional: to deliver every document within seconds, let cron run this command as well:') }}
 				<code>*/5 * * * * php occ epistola:collect --max-runtime=280</code>
 			</p>
 			<p>{{ collectorSummary }}</p>
@@ -57,6 +63,7 @@
 <script setup lang="ts">
 import type { CollectorStatus, OrganisationDetails } from '../api.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { confirmPassword, PasswordConfirmationCancelledError } from '@nextcloud/password-confirmation'
 import '@nextcloud/password-confirmation/style.css'
@@ -72,6 +79,7 @@ import { errorMessage, fetchConnections, saveConnection, testConnection } from '
 
 // The first release configures one connection (ADR 0005); the server keeps a list.
 const CONNECTION_ID = 'default'
+const { cron } = loadState<{ cron: boolean }>('epistola', 'admin', { cron: true })
 
 const loading = ref(true)
 const busy = ref(false)
@@ -93,7 +101,7 @@ const form = reactive({
 const collectorSummary = computed(() => {
 	const status = collector.value
 	if (status === null || status.lastRunAt === null) {
-		return t('epistola', 'The collector has not run yet.')
+		return t('epistola', 'No delivery has run yet.')
 	}
 	const when = (seconds: number) => new Date(seconds * 1000).toLocaleString()
 	let summary = t('epistola', 'Last run {time}.', { time: when(status.lastRunAt) })

@@ -53,6 +53,20 @@ class CollectorStatus {
 		$this->update($connectionId, ['lastError' => $error, 'lastErrorAt' => $this->now()]);
 	}
 
+	/**
+	 * Someone started a document: only that it happened, not which or whose. Under
+	 * a key of its own, because a running collector rewrites the others from what
+	 * it read when it began.
+	 */
+	public function documentStarted(string $connectionId): void {
+		$this->config->setValueInt(Application::APP_ID, 'started.' . $connectionId, $this->now());
+	}
+
+	/** When a document was last started, or 0. */
+	public function lastStartedAt(string $connectionId): int {
+		return $this->config->getValueInt(Application::APP_ID, 'started.' . $connectionId);
+	}
+
 	/** Counts a failed attempt at one result; returns how many there have been. */
 	public function failedAttempt(string $connectionId, int $sequence): int {
 		$failing = $this->get($connectionId)['failing'];

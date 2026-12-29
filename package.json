@@ -1,7 +1,7 @@
 {
 	"name": "epistola-nextcloud-app",
 	"private": true,
-	"version": "0.1.0",
+	"version": "0.1.0-beta.1",
 	"description": "Epistola for Nextcloud: documents from templates, straight into your files",
 	"license": "EUPL-1.2",
 	"type": "module",

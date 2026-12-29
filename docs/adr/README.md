@@ -21,6 +21,7 @@ means the decision was taken, not that it has been built.
 | 0009 | [Tag generated documents](0009-tag-generated-documents.md) | Accepted |
 | 0010 | [Licence: EUPL-1.2](0010-licence.md) | Accepted |
 | 0011 | [Distribution through the App Store, built and signed by CI](0011-distribution-through-the-app-store.md) | Accepted |
+| 0012 | [One shared check delivers for everyone](0012-one-shared-check-delivers-for-everyone.md) | Proposed |
 
 ## Format
 

@@ -44,10 +44,13 @@ import { errorMessage, fetchJob } from '../api.ts'
 
 const initial = loadState<{ connectionId: string, requestId: string, reportedStatus: string }>('epistola', 'return')
 
-// The collector delivers within its polling interval; past this the page stops
-// asking and says the document will arrive, which the notification confirms.
+// Nextcloud's background jobs deliver within seconds when they are listening,
+// and otherwise at their next run, up to five minutes away. The page asks often
+// at first, then less, and stops after a run must have passed.
 const POLL_MS = 2000
-const GIVE_UP_MS = 3 * 60 * 1000
+const SLOW_POLL_MS = 5000
+const SLOW_AFTER_MS = 60 * 1000
+const GIVE_UP_MS = 6 * 60 * 1000
 
 const job = ref<JobView | null>(null)
 const error = ref('')
@@ -88,7 +91,7 @@ const description = computed(() => {
 	if (job.value?.state === 'cancelled') {
 		return t('epistola', 'No document was created.')
 	}
-	return job.value?.folderPath ? t('epistola', 'It will be saved in {folder}.', { folder: job.value.folderPath }) : ''
+	return job.value?.folderPath ? t('epistola', 'It will be saved in {folder}, usually within a few minutes. You can leave this page: you will get a notification.', { folder: job.value.folderPath }) : ''
 })
 
 function fileUrl(fileId: number): string {
@@ -116,7 +119,7 @@ async function poll(): Promise<void> {
 		gaveUp.value = true
 		return
 	}
-	timer = setTimeout(poll, POLL_MS)
+	timer = setTimeout(poll, Date.now() - startedAt > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS)
 }
 
 onMounted(() => {

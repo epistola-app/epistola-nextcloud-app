@@ -4,11 +4,29 @@
 	<id>epistola</id>
 	<name>Epistola</name>
 	<summary>Create documents from your organisation's Epistola templates, straight into your files</summary>
-	<description><![CDATA[Start a letter or decision from an Epistola template in the folder you are working in. The template is filled with what Nextcloud already knows, such as you and the contact you pick; Epistola's form asks for the rest; the finished PDF arrives in your folder, tagged, and you are notified.
+	<description><![CDATA[Write letters, decisions and other documents from your organisation's Epistola templates, without leaving Nextcloud.
 
-An administrator connects the app to an Epistola application, and runs its collector from cron:
+### How it works
 
-    */5 * * * * php occ epistola:collect --max-runtime=280]]></description>
+1. **Choose a template**, from the app or from the New menu of the folder you are in, and pick a recipient from your contacts.
+2. **Complete the form.** Nextcloud fills in what it already knows, such as your name and the recipient's address. Epistola's form asks for the rest and shows a preview.
+3. **Receive the PDF** in the folder you chose, tagged, with a notification when it is ready.
+
+### What you need
+
+- **Epistola Suite 2.2 or later**, with an account in it for your organisation (a tenant). This app connects to Epistola and does nothing without it. More about Epistola: [epistola.app](https://epistola.app)
+- **Background jobs set to Cron**, as Nextcloud recommends (Administration settings → Basic settings).
+
+### Setting it up
+
+1. **In Epistola**, create an application for this Nextcloud only. Give its API key the permissions `CATALOG_VIEW`, `TEMPLATE_VIEW`, `DOCUMENT_GENERATE` and `DOCUMENT_VIEW`, and add the address of your Nextcloud as an allowed return URL.
+2. **In Nextcloud**, open Administration settings → Epistola. Enter the API URL, the tenant and the API key, save, and choose Test connection.
+
+That is all: open Epistola from the app menu and create a document. Finished documents arrive with Nextcloud's background jobs, usually within a few minutes. The [administrator's guide](https://github.com/epistola-app/epistola-nextcloud-app/blob/main/docs/admin.md) has the details, how to deliver every document within seconds, and what to check when documents do not arrive.
+
+### Privacy
+
+Epistola receives what is filled in for the document, such as names and addresses. Which Nextcloud account and folder it goes to is sent encrypted, so Epistola cannot read that. By default, Epistola's copy is deleted once the document is in Nextcloud.]]></description>
 	<version>0.1.0-beta.1</version>
 	<licence>EUPL-1.2</licence>
 	<author homepage="https://epistola.app">Epistola</author>
@@ -31,6 +49,9 @@ An administrator connects the app to an Epistola application, and runs its colle
 		<lib>sodium</lib>
 		<nextcloud min-version="35" max-version="35"/>
 	</dependencies>
+	<background-jobs>
+		<job>OCA\Epistola\BackgroundJob\CollectDocuments</job>
+	</background-jobs>
 	<repair-steps>
 		<post-migration>
 			<step>OCA\Epistola\Migration\CreateSealingKey</step>

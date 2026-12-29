@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Generation;
 
+use OCA\Epistola\Collector\CollectorStatus;
 use OCA\Epistola\Connection\ConnectionRepository;
 use OCA\Epistola\Context\ContactDirectory;
 use OCA\Epistola\Context\NextcloudContextBuilder;
@@ -23,7 +24,7 @@ use OCP\L10N\IFactory;
 
 /**
  * Starts a document: gathers what Nextcloud knows, seals where the result goes,
- * and submits it to Epistola. Nothing is stored; the collector finishes the job
+ * and submits it to Epistola. The job is not stored; the collector finishes the job
  * from what the result carries (ADR 0003, 0004).
  */
 class DocumentStarter {
@@ -38,6 +39,7 @@ class DocumentStarter {
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IFactory $l10nFactory,
 		private readonly ITimeFactory $time,
+		private readonly CollectorStatus $collectorStatus,
 	) {
 	}
 
@@ -71,6 +73,8 @@ class DocumentStarter {
 				? new Interaction(InteractionTrigger::Always, $returnUrl, $choice->templateName, self::locale($this->l10nFactory->getUserLanguage($user)))
 				: null,
 		));
+
+		$this->collectorStatus->documentStarted($connection->id);
 
 		$nextUrl = $submission->formUrl;
 		if ($nextUrl === null && $command->mode === GenerationMode::Interactive) {

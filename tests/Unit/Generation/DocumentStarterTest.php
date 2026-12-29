@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Tests\Unit\Generation;
 
+use OCA\Epistola\Collector\CollectorStatus;
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\ConnectionRepository;
 use OCA\Epistola\Connection\OrganisationDetails;
@@ -49,6 +50,7 @@ final class DocumentStarterTest extends TestCase {
 	private string $language = 'nl_NL';
 	private IUser $user;
 	private ConnectionRepository $connections;
+	private CollectorStatus $status;
 
 	protected function setUp(): void {
 		[$config] = InMemoryAppConfig::create($this);
@@ -68,6 +70,9 @@ final class DocumentStarterTest extends TestCase {
 		$this->user->method('getUID')->willReturn('alice');
 		$this->user->method('getDisplayName')->willReturn('Alice van Dijk');
 		$this->connections = new ConnectionRepository($config);
+		$clock = $this->createStub(ITimeFactory::class);
+		$clock->method('getTime')->willReturn(1_000_000);
+		$this->status = new CollectorStatus($config, $clock);
 		$this->connections->save(new Connection('default', 'Demo', 'https://epistola.example/api', 'demo', 'epk', 'staging', new OrganisationDetails()));
 	}
 
@@ -107,7 +112,7 @@ final class DocumentStarterTest extends TestCase {
 		return new DocumentStarter(
 			$this->connections, $catalogue, $factory, $contacts,
 			new NextcloudContextBuilder($accounts, $time, new DataContractFilter()),
-			$this->sealer, $writer, $urls, $l10n, $time,
+			$this->sealer, $writer, $urls, $l10n, $time, $this->status,
 		);
 	}
 
@@ -196,5 +201,11 @@ final class DocumentStarterTest extends TestCase {
 		} catch (NoRoom) {
 			$this->assertSame([], $this->epistola->generated);
 		}
+	}
+
+	public function testDeliveryKnowsThatADocumentWasStartedAndNothingMore(): void {
+		$this->assertSame(0, $this->status->lastStartedAt('default'));
+		$this->starter()->start($this->user, $this->command());
+		$this->assertSame(1_000_000, $this->status->lastStartedAt('default'));
 	}
 }

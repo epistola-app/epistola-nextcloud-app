@@ -7,7 +7,7 @@ moving parts, and none of them stores jobs.
 | --- | --- | --- |
 | **Front end** | Vue, inside Files, Contacts and the app's own pages | Template picker, contact and event pickers, file actions, the return page |
 | **Submitter** | PHP controllers and background jobs | Gathers the Nextcloud context, seals the destination, submits to Epistola |
-| **Collector** | `occ epistola:collect` | Drains Epistola's result feed and writes the PDFs |
+| **Collector** | A background job, and optionally `occ epistola:collect` | Drains Epistola's result feed and writes the PDFs |
 
 ## Flow 1: a letter, completed on the form
 
@@ -27,7 +27,7 @@ Person        Nextcloud app                          Epistola
   │──────────────▶│ status + job item; unseal; same user?│
   │   "Being generated…", then a link to the folder     │
                   │                                     │
-  occ epistola:collect ── collect ────────────────────▶│
+  Collector ───── collect ────────────────────────────▶│
                   │◀── result: requestId, correlationId, documentId
                   │ unseal → user, folder               │
                   │ downloadDocument ──────────────────▶│

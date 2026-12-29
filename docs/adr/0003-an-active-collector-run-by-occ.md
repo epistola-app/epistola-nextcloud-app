@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Accepted
+- Status: Accepted (amended 2026-12-29)
 - Related: 0004, 0005; Bridge ADR 0026; contract `collectGenerationResults`
 
 ## Context
@@ -89,3 +89,32 @@ partitions over them.
   collector last ran.
 - The interactive return page cannot wait for the collector's file. It asks
   Epistola for the job's status instead (ADR 0007).
+
+## Amendment, 2026-12-29
+
+**The background job is the default, and the occ command an option.** The
+decision made the crontab line the default and the background job a fallback for
+those without a shell. In practice the line was one more thing to set up before
+anything arrived, and the fallback had not been built. Now it is
+(`CollectDocuments`):
+
+- Every run of Nextcloud's cron delivers what is waiting.
+- If someone started a document in the last 15 minutes, the run goes on
+  listening for four minutes. For this the app keeps one timestamp per
+  connection: that a document was started, not which or by whom. It is no
+  per-job state.
+- It never listens in the AJAX and webcron modes, which run a job inside a page
+  request.
+- Nextcloud runs the job once at a time, over all its servers. Beside the occ
+  command on the same server, the collector's lock makes the later one stand
+  aside.
+
+The first document after a quiet time can take until the next cron run. The
+command remains for who wants every document within seconds.
+
+The price: while it listens, the other jobs of that cron run wait, up to four
+minutes. Nextcloud starts the next run after five regardless.
+
+**A collector on each server is not harmless**, as the decision says: Epistola
+can skip results when partitions move between collectors (epistola-suite#1610).
+Until that is fixed, run the command on one server, the one that runs cron.

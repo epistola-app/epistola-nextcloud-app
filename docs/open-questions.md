@@ -24,7 +24,7 @@ than deleting it.
 | N4 | Is a contacts menu provider (`OCP\Contacts\ContactsMenu\IProvider`) still how an app adds "Write letter…" to a contact? | features |
 | N5 | Do the retention, file access control and Approval apps act on system tags created by another app? | 0009 |
 | N6 | ~~Is there a supported way for an occ command to run continuously, beside the documented workers for TaskProcessing (`occ background-job:worker`)?~~ Not needed: `occ epistola:collect --max-runtime=280` from cron every five minutes keeps listening most of the time, and a crashed run is replaced by the next. | 0003 |
-| N7 | How does a background job that runs for a minute affect other jobs on the same cron run, for the no-shell fallback? | 0003 |
+| N7 | ~~How does a background job that runs for a minute affect other jobs on the same cron run, for the no-shell fallback?~~ They wait: a run of `cron.php` takes its jobs one by one (read in 35.0.4's `CronService`). It asks for new jobs for up to 14 minutes and allows for three runs side by side, and the next run starts after five minutes regardless. The job therefore listens for four minutes at most, and only while people are creating documents. | 0003 |
 | N8 | Does Forms announce new responses to other apps (an event, or a webhook)? | features |
 
 ## Found while building

@@ -9,7 +9,7 @@ templates. What the app does and why is in the [README](../README.md) and the
 - Nextcloud 35, with PHP 8.3 or later and the `sodium` extension (bundled with
   PHP since 7.2; Nextcloud itself needs it).
 - An Epistola tenant, and an application in it for this Nextcloud.
-- A shell on the Nextcloud server, to run the collector from cron.
+- Nextcloud's background jobs set to Cron.
 
 ## In Epistola
 
@@ -32,9 +32,16 @@ Allow this Nextcloud as a return URL of the application, such as
 
 ## In Nextcloud
 
-1. Install the app into `custom_apps/epistola` and enable it:
+1. Install the app from the App Store. A beta is only on the Apps page of a
+   Nextcloud on the beta, daily or git update channel. On the stable channel,
+   install it from the command line, without changing the channel:
 
-       php occ app:enable epistola
+       php occ app:install --allow-unstable epistola
+
+   and update it with `php occ app:update --allow-unstable epistola`. Without
+   access to the App Store, unpack the tarball of a
+   [release](https://github.com/epistola-app/epistola-nextcloud-app/releases)
+   into `custom_apps/` and run `php occ app:enable epistola`.
 
    Enabling it creates the key that seals where each document goes (ADR 0004).
 
@@ -51,21 +58,34 @@ Allow this Nextcloud as a return URL of the application, such as
          --label "Epistola" --url https://epistola.example.org/api --tenant acme \
          --environment production --organisation "Gemeente Voorbeeld"
 
-3. Run the collector from the web server user's crontab. It delivers finished
-   documents; without it, nothing arrives.
+That is all. Finished documents are delivered by Nextcloud's background jobs, so
+those have to run from cron, as Nextcloud recommends: **Administration settings →
+Basic settings → Background jobs → Cron**.
 
-       */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
+### How soon documents arrive
 
-   Each run listens for up to 280 seconds, so with a run every five minutes a
-   collector is almost always there. Two runs on one server do not overlap; the
-   second stands aside.
+Every run of Nextcloud's cron, normally every five minutes, delivers what is
+waiting. If someone started a document in the last 15 minutes, that run goes on
+listening for four minutes and delivers within seconds. So the first document
+after a quiet time can take up to about five minutes, and the next ones much
+less. While it listens, the other jobs of that cron run wait.
 
-   Run it on **one server, with a hostname that does not change**, also when
-   Nextcloud itself runs on several. Epistola can divide the work between
-   collectors, but may skip a result when one of them stops or returns under
-   another hostname
-   ([epistola-suite#1610](https://github.com/epistola-app/epistola-suite/issues/1610)).
-   In containers, set the hostname of the one that runs the collector.
+### Optional: every document within seconds
+
+Let cron also run the app's own collector, as the web server's user:
+
+    */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
+
+Each run listens for up to 280 seconds, so with a run every five minutes a
+collector is almost always there. On one server the collector and the background
+job do not overlap; the later one stands aside.
+
+Run it on **the server that runs Nextcloud's cron, and only there**, with a
+hostname that does not change. Epistola can divide the work between collectors
+on several servers, but may skip a result when one of them stops or returns
+under another hostname
+([epistola-suite#1610](https://github.com/epistola-app/epistola-suite/issues/1610)).
+In containers, set the hostname of the one that runs cron.
 
 The API key stays with the server it was entered for: when the URL moves to
 another host, port or scheme, the key has to be entered again.
@@ -88,7 +108,7 @@ Epistola and its last error. The settings page shows the same.
 
 | Symptom | Look at |
 | --- | --- |
-| Documents never arrive | Is the cron job running, as the web server's user? `epistola:connection:list` shows when the collector last reached Epistola. |
+| Documents never arrive | Do Nextcloud's background jobs run from cron? Administration settings → Basic settings shows when they last ran, and `epistola:connection:list` when the app last reached Epistola. |
 | "Epistola refused the document" when starting | Usually the return URL: allow this Nextcloud's address in Epistola. |
 | The test says the key may not read catalogs | A permission is missing from the key's application. |
 | A user is told their storage is full | A document needs room in the folder it goes to: at least 1 MB to start one, and its own size to be saved. One that did not fit stays in Epistola. |

@@ -32,8 +32,8 @@ description:
 
       Nextcloud stores no jobs: the destination of each document travels with it,
       sealed, so Epistola never learns which user or folder it belongs to. An
-      administrator connects the app to an Epistola application and runs its
-      collector from cron.
+      administrator connects the app to an Epistola application; Nextcloud's own
+      background jobs deliver the documents.
 
     features:
       - Start a document from the app or from the New menu in Files

@@ -5,16 +5,18 @@ when, and publishes a GitHub release; nobody builds a release by hand.
 
 ## Where the secrets live
 
-Every secret a release needs is kept in 1Password, in the **Epistola** vault.
-Nothing else is the master copy: the GitHub secrets are set from these items,
-and no copy of the private key stays on anyone's disk.
+Every secret a release needs is kept in the 1Password account of Epistola
+Nederland B.V., in the **Operations** vault. Nothing else is the master copy: the
+GitHub secrets are set from these items, and no copy of the private key stays on
+anyone's disk. The commands below expect that account's sign-in address in
+`OP_ACCOUNT`, which `op` reads by itself.
 
-| 1Password item (vault Epistola) | What it is | Used for |
+| 1Password item (vault Operations) | What it is | Used for |
 | --- | --- | --- |
 | `Epistola Nextcloud app: signing key` (document) | `epistola.key`, the RSA 4096 private key of the app's certificate | signing every release, registering the app, the `APP_PRIVATE_KEY` secret |
 | `Epistola Nextcloud app: CSR` (document) | `epistola.csr`, the certificate signing request, `CN=epistola` | requesting and renewing the certificate |
 | `nextcloud epistola` (login) | the apps.nextcloud.com account that owns the app | the App Store's developer pages, creating the API token |
-| the App Store API token, once created | the token the release workflow publishes with | the `APPSTORE_TOKEN` secret |
+| `Epistola Nextcloud app: App Store token` (API credential) | the token the release workflow publishes with | the `APPSTORE_TOKEN` secret |
 
 The certificate itself, `epistola.crt`, is public: Nextcloud publishes it at
 <https://github.com/nextcloud/app-certificate-requests/tree/master/epistola>,
@@ -36,8 +38,8 @@ to be signed off by its human author.
 
        d=$(mktemp -d) && openssl req -nodes -newkey rsa:4096 -keyout "$d/epistola.key" \
          -out "$d/epistola.csr" -subj "/CN=epistola" 2>/dev/null \
-         && op document create "$d/epistola.key" --title "Epistola Nextcloud app: signing key" --vault Epistola \
-         && op document create "$d/epistola.csr" --title "Epistola Nextcloud app: CSR" --vault Epistola \
+         && op document create "$d/epistola.key" --title "Epistola Nextcloud app: signing key" --vault Operations \
+         && op document create "$d/epistola.csr" --title "Epistola Nextcloud app: CSR" --vault Operations \
          && cat "$d/epistola.csr" && rm "$d/epistola.key"
 
 2. **Request the certificate.** Sign in to the App Store, open
@@ -53,19 +55,27 @@ to be signed off by its human author.
    from 1Password, without writing the key to disk:
 
        echo -n "epistola" | openssl dgst -sha512 \
-         -sign <(op document get "Epistola Nextcloud app: signing key" --vault Epistola) | openssl base64
+         -sign <(op document get "Epistola Nextcloud app: signing key" --vault Operations) | openssl base64 | pbcopy
+
+   Leave the enterprise-only option off: it hides the app from every Nextcloud
+   without a subscription, and cannot be changed after registration. Done on
+   2026-12-29.
 
 4. **Create an App Store API token** under the account on apps.nextcloud.com,
-   and store it in the Epistola vault.
+   and store it in the Operations vault.
 
 5. **Set the secrets** in this repository's environment `appstore`, from
-   1Password, so neither value is typed or shown:
+   1Password, so neither value is typed or shown. Done on 2026-12-29; repeat it
+   when the key or the token changes:
 
        gh api -X PUT repos/epistola-app/epistola-nextcloud-app/environments/appstore
-       op document get "Epistola Nextcloud app: signing key" --vault Epistola \
+       op document get "Epistola Nextcloud app: signing key" --vault Operations \
          | gh secret set APP_PRIVATE_KEY --env appstore -R epistola-app/epistola-nextcloud-app
-       op read "op://Epistola/<token item>/credential" \
+       op read "op://Operations/edlrtc4xibxsnjat4m6vqlne7e/credential" \
          | gh secret set APPSTORE_TOKEN --env appstore -R epistola-app/epistola-nextcloud-app
+
+   The token is read by its item's id, because `op read` accepts no colon in a
+   name.
 
    Add a required reviewer to the environment if a release should wait for a
    second click.

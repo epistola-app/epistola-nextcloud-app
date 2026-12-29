@@ -1,10 +1,11 @@
 # Standard: https://yml.publiccode.tools/
-# Add softwareVersion and releaseDate with the first release.
 publiccodeYmlVersion: "0"
 
 name: Epistola for Nextcloud
 url: "https://github.com/epistola-app/epistola-nextcloud-app"
 logo: img/epistola-logo.svg
+softwareVersion: 0.1.0-beta.1
+releaseDate: "2026-12-29"
 
 platforms:
   - web

@@ -9,7 +9,7 @@
 An administrator connects the app to an Epistola application, and runs its collector from cron:
 
     */5 * * * * php occ epistola:collect --max-runtime=280]]></description>
-	<version>0.1.0</version>
+	<version>0.1.0-beta.1</version>
 	<licence>EUPL-1.2</licence>
 	<author homepage="https://epistola.app">Epistola</author>
 	<namespace>Epistola</namespace>

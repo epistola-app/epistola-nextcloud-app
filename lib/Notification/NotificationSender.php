@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Epistola\Notification;
 
 use OCA\Epistola\AppInfo\Application;
+use OCA\Epistola\Support\BusyDatabase;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\IUser;
@@ -23,6 +24,7 @@ class NotificationSender {
 	public function __construct(
 		private readonly IManager $notifications,
 		private readonly ITimeFactory $time,
+		private readonly BusyDatabase $database,
 	) {
 	}
 
@@ -74,6 +76,8 @@ class NotificationSender {
 			->setDateTime($this->time->getDateTime())
 			->setObject('generation', $requestId)
 			->setSubject($subject, $parameters);
-		$this->notifications->notify($notification);
+		$this->database->retry(function () use ($notification): void {
+			$this->notifications->notify($notification);
+		});
 	}
 }

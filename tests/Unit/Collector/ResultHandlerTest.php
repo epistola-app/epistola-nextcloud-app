@@ -13,11 +13,13 @@ use OCA\Epistola\Destination\Destination;
 use OCA\Epistola\Destination\DestinationSealer;
 use OCA\Epistola\Destination\SealingKeys;
 use OCA\Epistola\Epistola\EpistolaException;
+use OCA\Epistola\Epistola\EpistolaUnavailable;
 use OCA\Epistola\Epistola\Model\JobState;
 use OCA\Epistola\Notification\NotificationSender;
 use OCA\Epistola\Storage\ActingUser;
 use OCA\Epistola\Storage\DocumentTagger;
 use OCA\Epistola\Storage\DocumentWriter;
+use OCA\Epistola\Tests\Support\FakeDatabase;
 use OCA\Epistola\Tests\Support\FakeEpistola;
 use OCA\Epistola\Tests\Support\InMemoryAppConfig;
 use OCA\Epistola\Tests\Support\RecordingLogger;
@@ -104,14 +106,14 @@ final class ResultHandlerTest extends TestCase {
 			$this->actedAs[] = $user->getUID();
 			return $do();
 		});
-		return new ResultHandler($this->sealer, $users, $writer, $tagger, $notifications, $acting, $this->logger);
+		return new ResultHandler($this->sealer, $users, $writer, $tagger, $notifications, $acting, new FakeDatabase(), $this->logger);
 	}
 
 	private function sealedFor(string $connectionId = 'default', string $user = 'alice.van.dijk'): string {
 		return $this->sealer->seal(new Destination($connectionId, $user, 42));
 	}
 
-	public function testACompletedDocumentIsWrittenTaggedAnnouncedAndRemovedFromEpistola(): void {
+	public function testACompletedDocumentIsWrittenTaggedAndAnnounced(): void {
 		$this->epistola->documents['document-5'] = '%PDF-1.7 the letter';
 		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
 
@@ -119,14 +121,7 @@ final class ResultHandlerTest extends TestCase {
 		$this->assertSame(['Brief - Bob - 2026-12-16 (0193a1b2).pdf' => '%PDF-1.7 the letter'], $this->written);
 		$this->assertSame(['epistola-demo/simple-letter'], $this->tagged);
 		$this->assertSame(['documentReady'], $this->notified);
-		$this->assertSame(['document-5'], $this->epistola->deleted);
 		$this->assertSame(['alice.van.dijk'], $this->actedAs, 'in the files of its owner, as its owner');
-	}
-
-	public function testADocumentIsLeftInEpistolaWhenTheConnectionKeepsThem(): void {
-		$this->connection = self::connection('default', false);
-		$this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
-		$this->assertSame([], $this->epistola->deleted);
 	}
 
 	public function testAResultDeliveredTwiceIsWrittenOnce(): void {
@@ -216,8 +211,25 @@ final class ResultHandlerTest extends TestCase {
 		$this->notificationFailure = new \RuntimeException('notifications are down');
 		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
 		$this->assertSame(Outcome::Delivered, $outcome);
-		$this->assertSame(['document-5'], $this->epistola->deleted);
 
 		$this->assertSame(Outcome::Reported, $this->handler()->giveUp($this->connection, FakeEpistola::result(6, $this->sealedFor())));
+	}
+
+	public function testACopyThatIsGoneAlreadyDoesNotStopTheOtherDeletions(): void {
+		$tried = [];
+		$api = $this->createStub(\OCA\Epistola\Epistola\EpistolaApi::class);
+		$api->method('delete')->willReturnCallback(static function (string $id) use (&$tried): void {
+			$tried[] = $id;
+			match ($id) {
+				'gone' => throw new EpistolaException(404, null, 'Not Found', null),
+				'refused' => throw new EpistolaException(403, null, 'Forbidden', null),
+				'down' => throw new EpistolaUnavailable('Connection refused'),
+				default => null,
+			};
+		});
+		$this->handler()->deleteDelivered($api, ['gone', 'refused', 'a', 'down', 'b']);
+
+		$this->assertSame(['gone', 'refused', 'a', 'down'], $tried, 'an Epistola that is down is not asked again for each');
+		$this->assertCount(2, $this->logger->records);
 	}
 }

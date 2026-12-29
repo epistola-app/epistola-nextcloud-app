@@ -77,7 +77,7 @@ class ResultCollector {
 	 */
 	private function collect(array $connections, int $deadline, int $drainDeadline, bool $paced): CollectorReport {
 		$report = new CollectorReport();
-		/** @var array<string, array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int}> $active */
+		/** @var array<string, array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int, delete: list<string>}> $active */
 		$active = [];
 		foreach ($connections as $connection) {
 			if (!$this->lease->acquire($connection->id, $paced)) {
@@ -85,7 +85,7 @@ class ResultCollector {
 				continue;
 			}
 			$this->status->ran($connection->id);
-			$active[$connection->id] = ['connection' => $connection, 'api' => $this->apiFactory->forConnection($connection), 'ack' => null, 'sent' => null];
+			$active[$connection->id] = ['connection' => $connection, 'api' => $this->apiFactory->forConnection($connection), 'ack' => null, 'sent' => null, 'delete' => []];
 		}
 
 		try {
@@ -96,12 +96,17 @@ class ResultCollector {
 					$result = $this->drain($active[$id], $drainDeadline, $report);
 					if ($result === null) {
 						// Unreachable, or a result keeps failing: leave it for the next run.
-						$this->acknowledge($active[$id], $report);
-						$this->lease->release($id, self::PAUSE_AFTER_FAILURE_SECONDS);
+						$state = $active[$id];
 						unset($active[$id]);
+						$this->finish($state, self::PAUSE_AFTER_FAILURE_SECONDS, $report);
 						continue;
 					}
 					$handled += $result;
+					if ($result === 0 && $active[$id]['ack'] === $active[$id]['sent']) {
+						// Listening, with nobody's document waiting.
+						$this->handler->deleteDelivered($active[$id]['api'], $active[$id]['delete']);
+						$active[$id]['delete'] = [];
+					}
 				}
 
 				if ($handled > 0) {
@@ -112,9 +117,8 @@ class ResultCollector {
 				}
 			} while ($active !== [] && $this->time->getTime() < $deadline);
 		} finally {
-			foreach ($active as $id => $state) {
-				$this->acknowledge($state, $report);
-				$this->lease->release($id, self::PAUSE_SECONDS);
+			foreach ($active as $state) {
+				$this->finish($state, self::PAUSE_SECONDS, $report);
 			}
 		}
 		return $report;
@@ -123,7 +127,7 @@ class ResultCollector {
 	/**
 	 * Collects and handles until the feed has nothing more or time is up.
 	 *
-	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int} $state
+	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int, delete: list<string>} $state
 	 * @return ?int how many results were handled, or null to stop this connection
 	 */
 	private function drain(array &$state, int $deadline, CollectorReport $report): ?int {
@@ -170,6 +174,9 @@ class ResultCollector {
 				$state['ack'] = $result->sequence;
 				$this->status->passed($connection->id, $result->sequence);
 				$report->count($connection->id, $outcome);
+				if ($connection->deleteAfterDownload && $result->documentId !== null && ($outcome === Outcome::Delivered || $outcome === Outcome::AlreadyDelivered)) {
+					$state['delete'][] = $result->documentId;
+				}
 				if ($outcome === Outcome::Delivered) {
 					$this->status->delivered($connection->id);
 				}
@@ -180,22 +187,42 @@ class ResultCollector {
 	}
 
 	/**
+	 * Acknowledges, lets the next one go on delivering, and only then deletes
+	 * Epistola's copies, so nobody else waits for that. What was not acknowledged comes
+	 * again, and its copy has to be there still.
+	 *
+	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int, delete: list<string>} $state
+	 */
+	private function finish(array $state, int $pauseSeconds, CollectorReport $report): void {
+		$acknowledged = $this->acknowledge($state, $report);
+		$this->lease->release($state['connection']->id, $pauseSeconds);
+		if ($acknowledged) {
+			$this->handler->deleteDelivered($state['api'], $state['delete']);
+		}
+	}
+
+	/**
 	 * Sends an acknowledgement the last collect call did not carry. The contract
 	 * acknowledges only on a collect call; what that call returns is left
-	 * unacknowledged and comes again next run.
+	 * unacknowledged and comes again next run. True when nothing is left to say.
 	 *
-	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int} $state
+	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int, delete: list<string>} $state
 	 */
-	private function acknowledge(array $state, CollectorReport $report): void {
-		if ($state['ack'] === null || $state['ack'] === $state['sent'] || !$this->lease->renew($state['connection']->id)) {
-			// Nothing to say, or another process has taken over and says it.
-			return;
+	private function acknowledge(array $state, CollectorReport $report): bool {
+		if ($state['ack'] === $state['sent']) {
+			return true;
+		}
+		if (!$this->lease->renew($state['connection']->id)) {
+			// Another process has taken over, and collects these results again.
+			return false;
 		}
 		try {
 			$state['api']->collect($state['ack'], 1);
+			return true;
 		} catch (EpistolaException|EpistolaUnavailable $e) {
 			// Not lost: those results come again and are recognised as delivered.
 			$this->unreachable($state['connection'], $e, $report);
+			return false;
 		}
 	}
 

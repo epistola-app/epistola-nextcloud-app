@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Accepted
+- Status: Accepted (amended 2026-12-29)
 - Related: 0003, 0004, 0008; Bridge ADR 0024; contract ADR 0011
 
 ## Context
@@ -61,3 +61,10 @@ for real data contracts, and the creator expects the file at once.
 - The return page and the collector may both see the job finish. Only the
   collector writes; the page only links.
 - Variant selection waits for the contract's planned `interactive.variantChoice`.
+
+## Amendment, 2026-12-29
+
+The return page no longer asks Epistola for the status of its document. It asks
+Nextcloud whether the document has arrived, and that check may deliver what is
+finished, for everyone (ADR 0012). Only a browser that did not start the document
+makes Nextcloud ask Epistola, once, whose it is.

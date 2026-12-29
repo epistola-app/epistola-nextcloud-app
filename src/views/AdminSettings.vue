@@ -46,15 +46,11 @@
 
 			<h3>{{ t('epistola', 'Delivery') }}</h3>
 			<p class="epistola-admin__hint">
-				{{ t('epistola', 'Nextcloud\'s background jobs deliver finished documents, usually within a few minutes.') }}
+				{{ t('epistola', 'Whoever waits for a document gets it within seconds. Nextcloud\'s background jobs deliver the others.') }}
 			</p>
-			<NcNoteCard v-if="!cron" type="warning">
-				{{ t('epistola', 'Background jobs do not run from cron on this Nextcloud, so documents can arrive late. Choose Cron under Administration settings, Basic settings.') }}
+			<NcNoteCard v-if="!cron" type="info">
+				{{ t('epistola', 'Background jobs do not run from cron on this Nextcloud, so a document nobody waits for can arrive late. Cron is recommended: Administration settings, Basic settings.') }}
 			</NcNoteCard>
-			<p class="epistola-admin__hint">
-				{{ t('epistola', 'Optional: to deliver every document within seconds, let cron run this command as well:') }}
-				<code>*/5 * * * * php occ epistola:collect --max-runtime=280</code>
-			</p>
 			<p>{{ collectorSummary }}</p>
 		</form>
 	</NcSettingsSection>

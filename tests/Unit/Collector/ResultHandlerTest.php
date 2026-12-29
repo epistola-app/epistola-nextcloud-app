@@ -15,6 +15,7 @@ use OCA\Epistola\Destination\SealingKeys;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\Model\JobState;
 use OCA\Epistola\Notification\NotificationSender;
+use OCA\Epistola\Storage\ActingUser;
 use OCA\Epistola\Storage\DocumentTagger;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCA\Epistola\Tests\Support\FakeEpistola;
@@ -41,6 +42,8 @@ final class ResultHandlerTest extends TestCase {
 	private array $notified = [];
 	/** @var list<string> */
 	private array $tagged = [];
+	/** @var list<string> */
+	private array $actedAs = [];
 	private ?\Exception $writeFailure = null;
 	private ?\Exception $notificationFailure = null;
 	private ?IUser $user;
@@ -96,7 +99,12 @@ final class ResultHandlerTest extends TestCase {
 				$this->notified[] = $method;
 			});
 		}
-		return new ResultHandler($this->sealer, $users, $writer, $tagger, $notifications, $this->logger);
+		$acting = $this->createStub(ActingUser::class);
+		$acting->method('run')->willReturnCallback(function (IUser $user, \Closure $do): mixed {
+			$this->actedAs[] = $user->getUID();
+			return $do();
+		});
+		return new ResultHandler($this->sealer, $users, $writer, $tagger, $notifications, $acting, $this->logger);
 	}
 
 	private function sealedFor(string $connectionId = 'default', string $user = 'alice.van.dijk'): string {
@@ -112,6 +120,7 @@ final class ResultHandlerTest extends TestCase {
 		$this->assertSame(['epistola-demo/simple-letter'], $this->tagged);
 		$this->assertSame(['documentReady'], $this->notified);
 		$this->assertSame(['document-5'], $this->epistola->deleted);
+		$this->assertSame(['alice.van.dijk'], $this->actedAs, 'in the files of its owner, as its owner');
 	}
 
 	public function testADocumentIsLeftInEpistolaWhenTheConnectionKeepsThem(): void {

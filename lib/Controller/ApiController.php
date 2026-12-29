@@ -16,6 +16,7 @@ use OCA\Epistola\Generation\InvalidDestination;
 use OCA\Epistola\Generation\JobNotFound;
 use OCA\Epistola\Generation\JobTracker;
 use OCA\Epistola\Generation\NoRoom;
+use OCA\Epistola\Generation\ProofRefused;
 use OCA\Epistola\Generation\StartDocument;
 use OCA\Epistola\Support\Failure;
 use OCA\Epistola\Template\TemplateCatalogue;
@@ -88,18 +89,32 @@ final class ApiController extends Controller {
 			'connectionId' => $started->connectionId,
 			'requestId' => $started->requestId,
 			'nextUrl' => $started->nextUrl,
+			'proof' => $started->proof,
 		], Http::STATUS_CREATED);
 	}
 
+	/** Asks Epistola whose job this is and where it stands. A page needs it once at most. */
 	#[NoAdminRequired]
-	#[FrontpageRoute(verb: 'GET', url: '/api/jobs/{connectionId}/{requestId}')]
-	public function job(string $connectionId, string $requestId): JSONResponse {
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[FrontpageRoute(verb: 'POST', url: '/api/jobs/{connectionId}/{requestId}/ask')]
+	public function askJob(string $connectionId, string $requestId): JSONResponse {
 		try {
-			return new JSONResponse($this->jobs->view($this->user(), $connectionId, $requestId));
+			return new JSONResponse($this->jobs->ask($this->user(), $connectionId, $requestId));
 		} catch (JobNotFound) {
 			return $this->problem(Http::STATUS_NOT_FOUND, $this->l->t('This document was not found.'));
 		} catch (EpistolaException|EpistolaUnavailable $e) {
 			return $this->epistolaProblem($e);
+		}
+	}
+
+	/** What a waiting page repeats: looks in Nextcloud only, and may deliver for everyone (ADR 0012). */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'POST', url: '/api/jobs/check')]
+	public function checkJob(#[\SensitiveParameter] string $proof): JSONResponse {
+		try {
+			return new JSONResponse($this->jobs->check($this->user(), $proof));
+		} catch (ProofRefused) {
+			return $this->problem(Http::STATUS_GONE, $this->l->t('This document was not found.'));
 		}
 	}
 

@@ -9,7 +9,7 @@ templates. What the app does and why is in the [README](../README.md) and the
 - Nextcloud 35, with PHP 8.3 or later and the `sodium` extension (bundled with
   PHP since 7.2; Nextcloud itself needs it).
 - An Epistola tenant, and an application in it for this Nextcloud.
-- Nextcloud's background jobs set to Cron.
+- Recommended: Nextcloud's background jobs set to Cron.
 
 ## In Epistola
 
@@ -24,7 +24,7 @@ Give its API key these permissions:
 | `CATALOG_VIEW` | listing catalogs |
 | `TEMPLATE_VIEW` | listing templates and environments, and reading data contracts for prefill |
 | `DOCUMENT_GENERATE` | starting documents, collecting results, deleting delivered documents |
-| `DOCUMENT_VIEW` | showing a job's progress, and downloading finished documents |
+| `DOCUMENT_VIEW` | downloading finished documents, and asking about a form that was left |
 
 Allow this Nextcloud as a return URL of the application, such as
 `https://cloud.example.org`. Epistola's form sends people back to
@@ -58,34 +58,22 @@ Allow this Nextcloud as a return URL of the application, such as
          --label "Epistola" --url https://epistola.example.org/api --tenant acme \
          --environment production --organisation "Gemeente Voorbeeld"
 
-That is all. Finished documents are delivered by Nextcloud's background jobs, so
-those have to run from cron, as Nextcloud recommends: **Administration settings →
-Basic settings → Background jobs → Cron**.
+That is all.
 
-### How soon documents arrive
+### How documents arrive
 
-Every run of Nextcloud's cron, normally every five minutes, delivers what is
-waiting. If someone started a document in the last 15 minutes, that run goes on
-listening for four minutes and delivers within seconds. So the first document
-after a quiet time can take up to about five minutes, and the next ones much
-less. While it listens, the other jobs of that cron run wait.
+Whoever stays on the page after the form gets the document within seconds: that
+page has Nextcloud collect what is finished, for everyone who is waiting. For
+whoever closed it, Nextcloud's background jobs do the same, normally every five
+minutes. That is why Nextcloud's recommended setting matters: **Administration
+settings → Basic settings → Background jobs → Cron**.
 
-### Optional: every document within seconds
+However many people wait, one request at a time goes to Epistola to ask what is
+finished, at most every two seconds, from all servers of a Nextcloud together
+(ADR 0012). No service, crontab line or shared cache has to be added.
 
-Let cron also run the app's own collector, as the web server's user:
-
-    */5 * * * * php /var/www/nextcloud/occ epistola:collect --max-runtime=280
-
-Each run listens for up to 280 seconds, so with a run every five minutes a
-collector is almost always there. On one server the collector and the background
-job do not overlap; the later one stands aside.
-
-Run it on **the server that runs Nextcloud's cron, and only there**, with a
-hostname that does not change. Epistola can divide the work between collectors
-on several servers, but may skip a result when one of them stops or returns
-under another hostname
-([epistola-suite#1610](https://github.com/epistola-app/epistola-suite/issues/1610)).
-In containers, set the hostname of the one that runs cron.
+`php occ epistola:collect` delivers what is waiting at once, for trying things
+out. With `--max-runtime=<seconds>` it goes on listening.
 
 The API key stays with the server it was entered for: when the URL moves to
 another host, port or scheme, the key has to be entered again.
@@ -108,7 +96,8 @@ Epistola and its last error. The settings page shows the same.
 
 | Symptom | Look at |
 | --- | --- |
-| Documents never arrive | Do Nextcloud's background jobs run from cron? Administration settings → Basic settings shows when they last ran, and `epistola:connection:list` when the app last reached Epistola. |
+| Documents never arrive | `epistola:connection:list` shows when the app last reached Epistola, and its last error. |
+| Documents arrive only while someone waits | Do Nextcloud's background jobs run from cron? Administration settings → Basic settings shows when they last ran. |
 | "Epistola refused the document" when starting | Usually the return URL: allow this Nextcloud's address in Epistola. |
 | The test says the key may not read catalogs | A permission is missing from the key's application. |
 | A user is told their storage is full | A document needs room in the folder it goes to: at least 1 MB to start one, and its own size to be saved. One that did not fit stays in Epistola. |
@@ -119,7 +108,8 @@ document goes is personal data, and travels sealed (ADR 0004).
 
 ## What it stores
 
-Nothing about jobs. The connection list and its sealing keys are app settings,
+Nothing about jobs. One small table holds, for each connection, until when a
+delivery is running, so that there is one at a time. The connection list and its sealing keys are app settings,
 the API keys stored as sensitive values. Finished documents become ordinary
 files, tagged `epistola` and `epistola:<catalog>/<template>`, so retention and
 access rules can act on them (ADR 0009). By default a document is deleted from

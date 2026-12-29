@@ -10,6 +10,8 @@ final readonly class StartedDocument {
 		public string $requestId,
 		/** Where to send the person: Epistola's form, or the return page when nothing is asked. */
 		public ?string $nextUrl,
+		/** For the browser: that this job is its user's (JobProofs). */
+		public string $proof,
 	) {
 	}
 }

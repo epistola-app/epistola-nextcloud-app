@@ -32,6 +32,9 @@ export interface JobView {
 	fileId: number | null
 	fileName: string | null
 	folderPath: string | null
+	/** Why it ended without a document, where that says more than the state. */
+	problem: 'no-room' | 'expired' | null
+	proof: string | null
 }
 
 export interface OrganisationDetails {
@@ -79,6 +82,10 @@ export function errorMessage(error: unknown, fallback: string): string {
 	return typeof message === 'string' ? message : fallback
 }
 
+export function errorStatus(error: unknown): number | undefined {
+	return (error as { response?: { status?: number } })?.response?.status
+}
+
 export async function fetchTemplates(): Promise<{ templates: TemplateChoice[], unavailable: string[] }> {
 	return (await axios.get(url('/api/templates'))).data
 }
@@ -88,11 +95,45 @@ export async function searchContacts(q: string): Promise<ContactSummary[]> {
 }
 
 export async function startDocument(body: { connectionId: string, catalog: string, templateKey: string, folderId: number, recipientId: string | null }): Promise<{ requestId: string, nextUrl: string | null }> {
-	return (await axios.post(url('/api/documents'), body)).data
+	const started = (await axios.post(url('/api/documents'), body)).data
+	rememberProof(started.requestId, started.proof)
+	return started
 }
 
-export async function fetchJob(connectionId: string, requestId: string): Promise<JobView> {
-	return (await axios.get(url('/api/jobs/{connectionId}/{requestId}', { connectionId, requestId }))).data
+/**
+ * The proof that a job is this person's, for the tab that started it. With it the
+ * return page needs nothing from Epistola; without it, it asks once.
+ */
+const proofKey = (requestId: string) => 'epistola.proof.' + requestId
+
+function rememberProof(requestId: string, proof: string | null): void {
+	try {
+		if (proof !== null) {
+			sessionStorage.setItem(proofKey(requestId), proof)
+		}
+	} catch {
+		// Storage is off or full: the return page asks instead.
+	}
+}
+
+export function knownProof(requestId: string): string | null {
+	try {
+		return sessionStorage.getItem(proofKey(requestId))
+	} catch {
+		return null
+	}
+}
+
+/** Has Epistola asked whose job this is and where it stands. For once, not to repeat. */
+export async function askJob(connectionId: string, requestId: string): Promise<JobView> {
+	const job: JobView = (await axios.post(url('/api/jobs/{connectionId}/{requestId}/ask', { connectionId, requestId }))).data
+	rememberProof(requestId, job.proof)
+	return job
+}
+
+/** Looks in Nextcloud only; this is what a waiting page repeats. */
+export async function checkJob(proof: string): Promise<JobView> {
+	return (await axios.post(url('/api/jobs/check'), { proof })).data
 }
 
 export async function fetchConnections(): Promise<ConnectionView[]> {

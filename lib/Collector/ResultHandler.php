@@ -12,6 +12,7 @@ use OCA\Epistola\Epistola\EpistolaUnavailable;
 use OCA\Epistola\Epistola\Model\CollectedResult;
 use OCA\Epistola\Epistola\Model\JobState;
 use OCA\Epistola\Notification\NotificationSender;
+use OCA\Epistola\Storage\ActingUser;
 use OCA\Epistola\Storage\DocumentTagger;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCA\Epistola\Storage\FilenameBuilder;
@@ -35,6 +36,7 @@ class ResultHandler {
 		private readonly DocumentWriter $writer,
 		private readonly DocumentTagger $tagger,
 		private readonly NotificationSender $notifications,
+		private readonly ActingUser $actingUser,
 		private readonly LoggerInterface $logger,
 	) {
 	}
@@ -53,7 +55,7 @@ class ResultHandler {
 		}
 
 		return match ($result->state) {
-			JobState::Completed => $this->deliver($connection, $api, $result, $user, $destination->folderId),
+			JobState::Completed => $this->actingUser->run($user, fn (): Outcome => $this->deliver($connection, $api, $result, $user, $destination->folderId)),
 			JobState::Failed => $this->reportFailure($user, $result),
 			JobState::Cancelled => $this->reportCancellation($user, $result),
 			default => $this->skipUnknown($result),

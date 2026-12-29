@@ -39,7 +39,7 @@ wait on start it.** No status request is made per document.
    can win, on any number of servers. The holder extends it with every document
    and stops when it finds it lost. Releasing it sets that moment two seconds
    ahead, which is also the least time between two checks. If the holder dies, it
-   runs out after a minute.
+   runs out after two minutes, which is longer than handling one document can take.
 5. **A turn is short.** A page's request stops delivering after about ten seconds
    and the next page's check goes on, so no page hangs on other people's work.
 6. **Files are saved as their owner.** While it handles a result, the request acts
@@ -56,8 +56,12 @@ wait on start it.** No status request is made per document.
 9. **The background job drains and stops.** It no longer listens for four minutes.
    It delivers for those who closed the page. `occ epistola:collect` stays, takes
    the same lease, and is not needed for speed.
-10. **Pages slow down**, from every two seconds to every ten, so a hundred of them
-    ask Nextcloud about ten times per second.
+10. **Pages slow down**, from every two seconds to every ten after about a minute, so
+    a hundred of them ask Nextcloud fifty times per second at first and ten later.
+11. **Trying often is not giving up soon.** A result that fails is given up after
+    five attempts, as before, but no sooner than twenty minutes after the first, and
+    pages wait thirty seconds after a failure. Otherwise a restart of Epistola would
+    lose a document within ten seconds.
 
 ## Consequences
 
@@ -78,24 +82,31 @@ wait on start it.** No status request is made per document.
 
 ## Measured, and still to prove
 
-Measured on 2026-12-29 on Nextcloud 35.0.4 with SQLite and no shared cache,
-against a stand-in Epistola that answers at once, with PDFs of 5 KB:
+Measured on 2026-12-29 on Nextcloud 35.0.4 without a shared cache, against a
+stand-in Epistola that finishes a document four seconds after its start and takes
+20 to 50 ms per call. A hundred users each started a document at the same moment,
+and a hundred pages waited as the return page does:
 
-- One run of the collector as it is delivered 100 documents to 100 users in 2.6
-  seconds, with 2 collect requests, 100 downloads and 100 deletions.
-- A file saved and tagged for one user during another's request was recorded in
-  the activity log as the other's doing. Acting as the owner corrected the tags'
-  entries. The entry for the new file itself was then missing.
+| | SQLite | PostgreSQL, two web servers | MariaDB |
+| --- | --- | --- | --- |
+| Last page told, after its start | 12.6 s | 18.8 s | 18.1 s |
+| Collect requests | 9 | 9 | 13 |
+| Status requests | 0 | 0 | 0 |
+| Most delivery requests at once | 1 | 1 | 1 |
+| Documents delivered, each once | 100 | 100 | 100 |
 
-To prove before this is accepted:
+- Every file was created by its owner according to the activity log, belonged to
+  them, and carried both tags. Every user got one notification.
+- A collecting process killed after 13 of 100 documents lost and doubled nothing.
+  The pages went on when the lease had run out, and the last one was told 144
+  seconds after the kill. The interrupted download was the only one made twice.
+- With server-side encryption on, all documents arrived, were encrypted on disk and
+  readable to their owners.
+- In a browser: a document was shown 0.7 seconds after it was finished, without a
+  status request; the same page in another browser cost one; another user was told
+  the document does not exist; a failed document was told as such.
 
-- a hundred pages at once, on SQLite, MariaDB and PostgreSQL, never hold two
-  leases, and every document arrives once;
-- a holder killed halfway loses nothing;
-- acting as the owner works in a web request, including with server-side
-  encryption, and the new file's entry appears in the activity log;
-- a real Epistola Suite keeps every partition with one node id when requests come
-  from different servers.
+Still to prove: the whole flow against a released Epistola Suite.
 
 ## Considered and not chosen
 

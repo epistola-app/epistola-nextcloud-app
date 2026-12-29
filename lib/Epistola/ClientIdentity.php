@@ -34,13 +34,10 @@ class ClientIdentity {
 	}
 
 	/**
-	 * This server of this Nextcloud instance. Stable across collector runs on one
-	 * server; servers of one instance are distinct nodes and share the
-	 * partitions between them (ADR 0003).
+	 * This Nextcloud, whichever of its servers calls: one of them collects at a time
+	 * (ADR 0012), so Epistola never has to move partitions between them.
 	 */
 	public function nodeId(): string {
-		$instance = $this->config->getSystemValueString('instanceid', 'nextcloud');
-		$host = gethostname();
-		return substr($instance . '-' . ($host === false ? 'unknown' : $host), 0, 100);
+		return substr($this->config->getSystemValueString('instanceid', 'nextcloud'), 0, 100);
 	}
 }

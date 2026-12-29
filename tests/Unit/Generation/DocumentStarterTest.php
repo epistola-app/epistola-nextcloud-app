@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Tests\Unit\Generation;
 
-use OCA\Epistola\Collector\CollectorStatus;
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\ConnectionRepository;
 use OCA\Epistola\Connection\OrganisationDetails;
@@ -21,6 +20,8 @@ use OCA\Epistola\Epistola\Model\InteractionTrigger;
 use OCA\Epistola\Generation\DocumentStarter;
 use OCA\Epistola\Generation\GenerationMode;
 use OCA\Epistola\Generation\InvalidDestination;
+use OCA\Epistola\Generation\JobProof;
+use OCA\Epistola\Generation\JobProofs;
 use OCA\Epistola\Generation\NoRoom;
 use OCA\Epistola\Generation\StartDocument;
 use OCA\Epistola\Storage\DocumentWriter;
@@ -50,7 +51,8 @@ final class DocumentStarterTest extends TestCase {
 	private string $language = 'nl_NL';
 	private IUser $user;
 	private ConnectionRepository $connections;
-	private CollectorStatus $status;
+	/** @var list<JobProof> */
+	private array $proven = [];
 
 	protected function setUp(): void {
 		[$config] = InMemoryAppConfig::create($this);
@@ -70,9 +72,6 @@ final class DocumentStarterTest extends TestCase {
 		$this->user->method('getUID')->willReturn('alice');
 		$this->user->method('getDisplayName')->willReturn('Alice van Dijk');
 		$this->connections = new ConnectionRepository($config);
-		$clock = $this->createStub(ITimeFactory::class);
-		$clock->method('getTime')->willReturn(1_000_000);
-		$this->status = new CollectorStatus($config, $clock);
 		$this->connections->save(new Connection('default', 'Demo', 'https://epistola.example/api', 'demo', 'epk', 'staging', new OrganisationDetails()));
 	}
 
@@ -109,10 +108,15 @@ final class DocumentStarterTest extends TestCase {
 		$l10n = $this->createStub(IFactory::class);
 		$l10n->method('getUserLanguage')->willReturnCallback(fn (): string => $this->language);
 
+		$proofs = $this->createStub(JobProofs::class);
+		$proofs->method('issue')->willReturnCallback(function (IUser $user, JobProof $proof): string {
+			$this->proven[] = $proof;
+			return 'proof for ' . $user->getUID();
+		});
 		return new DocumentStarter(
 			$this->connections, $catalogue, $factory, $contacts,
 			new NextcloudContextBuilder($accounts, $time, new DataContractFilter()),
-			$this->sealer, $writer, $urls, $l10n, $time, $this->status,
+			$this->sealer, $writer, $urls, $l10n, $time, $proofs,
 		);
 	}
 
@@ -203,9 +207,10 @@ final class DocumentStarterTest extends TestCase {
 		}
 	}
 
-	public function testDeliveryKnowsThatADocumentWasStartedAndNothingMore(): void {
-		$this->assertSame(0, $this->status->lastStartedAt('default'));
-		$this->starter()->start($this->user, $this->command());
-		$this->assertSame(1_000_000, $this->status->lastStartedAt('default'));
+	public function testTheBrowserGetsAProofThatNamesTheFileTheCollectorWillWrite(): void {
+		$started = $this->starter()->start($this->user, $this->command());
+
+		$this->assertSame('proof for alice', $started->proof);
+		$this->assertEquals([new JobProof('default', $started->requestId, 85, 'Simple Letter - Bob de Vries - 2026-12-16 (0193a1b2).pdf')], $this->proven);
 	}
 }

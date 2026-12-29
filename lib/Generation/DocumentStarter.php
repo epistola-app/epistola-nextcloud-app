@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Generation;
 
-use OCA\Epistola\Collector\CollectorStatus;
 use OCA\Epistola\Connection\ConnectionRepository;
 use OCA\Epistola\Context\ContactDirectory;
 use OCA\Epistola\Context\NextcloudContextBuilder;
@@ -39,7 +38,7 @@ class DocumentStarter {
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IFactory $l10nFactory,
 		private readonly ITimeFactory $time,
-		private readonly CollectorStatus $collectorStatus,
+		private readonly JobProofs $proofs,
 	) {
 	}
 
@@ -62,25 +61,25 @@ class DocumentStarter {
 		$data = $command->data + $this->contextBuilder->build($user, $connection, $recipient, $folder->getName(), $contract);
 
 		$returnUrl = $this->urlGenerator->linkToRouteAbsolute('epistola.page.returned', ['connectionId' => $connection->id]);
+		$filename = FilenameBuilder::forRequest($choice->templateName, $recipient?->name, $this->time->getDateTime());
 		$submission = $api->generate(new GenerationRequest(
 			catalog: $choice->catalog,
 			templateKey: $choice->templateKey,
 			environment: $choice->environment,
 			data: $data,
-			filename: FilenameBuilder::forRequest($choice->templateName, $recipient?->name, $this->time->getDateTime()),
+			filename: $filename,
 			correlationId: $this->sealer->seal(new Destination($connection->id, $user->getUID(), $folder->getId())),
 			interaction: $command->mode === GenerationMode::Interactive
 				? new Interaction(InteractionTrigger::Always, $returnUrl, $choice->templateName, self::locale($this->l10nFactory->getUserLanguage($user)))
 				: null,
 		));
 
-		$this->collectorStatus->documentStarted($connection->id);
-
 		$nextUrl = $submission->formUrl;
 		if ($nextUrl === null && $command->mode === GenerationMode::Interactive) {
-			$nextUrl = $returnUrl . '?' . http_build_query(['epistolaRequestId' => $submission->requestId]);
+			$nextUrl = $returnUrl . '?' . http_build_query(['epistolaRequestId' => $submission->requestId, 'epistolaRequestStatus' => $submission->state->value]);
 		}
-		return new StartedDocument($connection->id, $submission->requestId, $nextUrl);
+		$proof = new JobProof($connection->id, $submission->requestId, $folder->getId(), FilenameBuilder::forResult($filename, $submission->requestId, $choice->templateKey));
+		return new StartedDocument($connection->id, $submission->requestId, $nextUrl, $this->proofs->issue($user, $proof));
 	}
 
 	/** Nextcloud's `de_DE` as the BCP 47 tag the contract asks for, `de-DE`. */

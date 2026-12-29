@@ -64,7 +64,7 @@ it as an app instead ([ADR 0001](docs/adr/0001-a-nextcloud-app-of-its-own.md)).
  │ browser ─────── Epistola's form ────────────────▶ │ person completes     │
  │        ◀─────── returnUrl ───────────────────────  │ renders the PDF      │
  │                                              │    │                      │
- │ background job (Nextcloud's cron) ──────────────▶ │ collect feed         │
+ │ return page, or a background job ───────────────▶ │ collect feed         │
  │        │ unseals the destination             │    │                      │
  │        ▼ writes the PDF, notifies the user   │    │                      │
  └──────────────────────────────────────────────┘    └──────────────────────┘
@@ -74,9 +74,10 @@ it as an app instead ([ADR 0001](docs/adr/0001-a-nextcloud-app-of-its-own.md)).
   `correlationId` ([ADR 0004](docs/adr/0004-the-destination-travels-sealed-in-the-correlation-id.md)).
 - **Complete:** the person finishes the document on Epistola's form
   ([ADR 0007](docs/adr/0007-complete-documents-on-epistolas-form.md)).
-- **Collect:** a background job, and optionally an occ command, listens to
-  Epistola's result feed, so there is no job table and no polling per job
-  ([ADR 0003](docs/adr/0003-an-active-collector-run-by-occ.md)).
+- **Collect:** the page someone waits on, or a background job, reads Epistola's
+  result feed for everyone at once, so there is no job table and no polling per job
+  ([ADR 0003](docs/adr/0003-an-active-collector-run-by-occ.md),
+  [ADR 0012](docs/adr/0012-one-shared-check-delivers-for-everyone.md)).
 
 See [`docs/architecture.md`](docs/architecture.md) for the flows in detail.
 
@@ -114,9 +115,9 @@ docker compose exec -u www-data nextcloud php occ epistola:generate alice \
 Nextcloud logs `dns_get_record(): A temporary server error occurred` for
 `host.containers.internal`, which only the hosts file knows. It is harmless.
 
-In production Nextcloud's own background jobs deliver the documents. The local
-setup runs `occ epistola:collect` in a container instead, which delivers within
-seconds ([`docs/admin.md`](docs/admin.md)).
+In production nothing has to run beside Nextcloud
+([`docs/admin.md`](docs/admin.md)). The local setup keeps `occ epistola:collect`
+listening in a container, which shows its output.
 
 ## Repository layout
 

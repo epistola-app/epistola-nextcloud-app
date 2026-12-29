@@ -9,7 +9,7 @@ one file per change.
 
 ## [0.1.0-beta.1] - 2026-12-29
 
-The first beta of Epistola for Nextcloud: start a document from an Epistola template in the folder you are working in, and receive the PDF there. It needs Nextcloud 35 with its background jobs set to Cron, and an Epistola Suite 2.2 or later. Try it on a test server first.
+The first beta of Epistola for Nextcloud: start a document from an Epistola template in the folder you are working in, and receive the PDF there. It needs Nextcloud 35 with its background jobs set to Cron, and an Epistola Suite 2.2 or later. It is meant for small tests, on a test server: every open waiting page asks Epistola for its document's status every few seconds, which is too much when many people create documents at once.
 
 - feat(admin): **Administrators connect Nextcloud to an Epistola application.** The settings page holds the connection, tests it, and shows how the collector is doing. `occ epistola:connection:set` and `occ epistola:connection:list` do the same from the command line. Connections are a list keyed by id; this release configures one. The administrator's guide, `docs/admin.md`, covers the permissions, the return URL, how soon documents arrive, and what to check when documents do not arrive.
 

@@ -16,25 +16,33 @@ use Psr\Log\LoggerInterface;
 /**
  * Reads every connection's collect feed and delivers what it finds (ADR 0003).
  *
- * A run takes each connection in turn, drains what is waiting, and when nothing
- * is, waits a little longer each time, up to a limit, before it looks again.
- * Started by cron every few minutes with a runtime just short of that, it keeps a
- * collector listening most of the time without a daemon.
+ * One process of a whole Nextcloud does this at a time for a connection (ADR
+ * 0012). Three start it: a page someone waits on takes a short [turn], the
+ * background job delivers what is waiting, and `occ epistola:collect` can go on
+ * listening, waiting a little longer each time nothing comes, up to a limit.
  *
  * A result is acknowledged once it is handled, whatever became of it, and not
  * before. A result that fails, for whatever reason, stops the connection's
- * batch, so nothing after it is acknowledged past it; after [MAX_ATTEMPTS] it is
- * given up so it does not block the rest for ever.
+ * batch, so nothing after it is acknowledged past it; after [MAX_ATTEMPTS], and no
+ * sooner than [GIVE_UP_SECONDS] after the first, it is given up so it does not
+ * block the rest for ever.
  */
 class ResultCollector {
 	public const BATCH_SIZE = 50;
 	public const MAX_ATTEMPTS = 5;
+	/** Pages try again within seconds of each other; an outage may last longer than that. */
+	public const GIVE_UP_SECONDS = 20 * 60;
+	/** How long a page's turn starts new results for, so nobody's page hangs on other people's. */
+	public const TURN_SECONDS = 10;
+	/** The least time between two turns, and after one that failed. */
+	public const PAUSE_SECONDS = 2;
+	public const PAUSE_AFTER_FAILURE_SECONDS = 30;
 	private const IDLE_PAUSES = [1.0, 2.0, 4.0, 8.0, 10.0];
 
 	public function __construct(
 		private readonly EpistolaApiFactory $apiFactory,
 		private readonly ResultHandler $handler,
-		private readonly CollectorLock $lock,
+		private readonly DeliveryLease $lease,
 		private readonly CollectorStatus $status,
 		private readonly ITimeFactory $time,
 		private readonly Pause $pause,
@@ -47,15 +55,32 @@ class ResultCollector {
 	 * @param int $maxRuntime seconds to keep listening; 0 drains once and stops
 	 */
 	public function run(array $connections, int $maxRuntime): CollectorReport {
-		$report = new CollectorReport();
 		$deadline = $this->time->getTime() + max(0, $maxRuntime);
 		// Draining once means draining until the feed is empty, however long that takes.
-		$drainDeadline = $maxRuntime > 0 ? $deadline : PHP_INT_MAX;
+		return $this->collect($connections, $deadline, $maxRuntime > 0 ? $deadline : PHP_INT_MAX, false);
+	}
 
+	/**
+	 * Delivers what is waiting for a page someone looks at, for whoever it is, if
+	 * nobody else is at it or just was. Never listens.
+	 */
+	public function turn(Connection $connection): CollectorReport {
+		$now = $this->time->getTime();
+		return $this->collect([$connection], $now, $now + self::TURN_SECONDS, true);
+	}
+
+	/**
+	 * @param list<Connection> $connections
+	 * @param int $deadline until when to go on listening
+	 * @param int $drainDeadline until when to start on another result
+	 * @param bool $paced whether to leave time since the last turn
+	 */
+	private function collect(array $connections, int $deadline, int $drainDeadline, bool $paced): CollectorReport {
+		$report = new CollectorReport();
 		/** @var array<string, array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int}> $active */
 		$active = [];
 		foreach ($connections as $connection) {
-			if (!$this->lock->acquire($connection->id)) {
+			if (!$this->lease->acquire($connection->id, $paced)) {
 				$report->skipped[$connection->id] = 'Another collector is running for this connection.';
 				continue;
 			}
@@ -72,7 +97,7 @@ class ResultCollector {
 					if ($result === null) {
 						// Unreachable, or a result keeps failing: leave it for the next run.
 						$this->acknowledge($active[$id], $report);
-						$this->lock->release($id);
+						$this->lease->release($id, self::PAUSE_AFTER_FAILURE_SECONDS);
 						unset($active[$id]);
 						continue;
 					}
@@ -89,7 +114,7 @@ class ResultCollector {
 		} finally {
 			foreach ($active as $id => $state) {
 				$this->acknowledge($state, $report);
-				$this->lock->release($id);
+				$this->lease->release($id, self::PAUSE_SECONDS);
 			}
 		}
 		return $report;
@@ -105,6 +130,9 @@ class ResultCollector {
 		$connection = $state['connection'];
 		$handled = 0;
 		do {
+			if (!$this->lease->renew($connection->id)) {
+				return null;
+			}
 			try {
 				// Acknowledged once, not on every call: Epistola applies it to all the
 				// partitions this node has at that moment, which may by then include
@@ -120,12 +148,19 @@ class ResultCollector {
 			// A sequence below the last one is no repeat: it comes with a partition
 			// taken over from another node, and still has to be delivered.
 			foreach ($batch->results as $result) {
+				if ($this->time->getTime() >= $deadline) {
+					// The rest was not acknowledged, and comes again.
+					return $handled;
+				}
+				if (!$this->lease->renew($connection->id)) {
+					return null;
+				}
 				try {
 					$outcome = $this->handler->handle($connection, $state['api'], $result);
 				} catch (\Throwable $e) {
-					$attempts = $this->status->failedAttempt($connection->id, $result->sequence);
+					['attempts' => $attempts, 'since' => $since] = $this->status->failedAttempt($connection->id, $result->sequence);
 					$this->logger->warning('Could not deliver a generated document; it will be tried again', ['connection' => $connection->id, 'requestId' => $result->requestId, 'attempt' => $attempts, 'error' => Failure::describe($e)]);
-					if ($attempts < self::MAX_ATTEMPTS) {
+					if ($attempts < self::MAX_ATTEMPTS || $this->time->getTime() - $since < self::GIVE_UP_SECONDS) {
 						$this->status->failed($connection->id, 'A document could not be delivered and will be tried again.');
 						$report->errors[$connection->id] = 'A document could not be delivered and will be tried again.';
 						return null;
@@ -152,7 +187,8 @@ class ResultCollector {
 	 * @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int} $state
 	 */
 	private function acknowledge(array $state, CollectorReport $report): void {
-		if ($state['ack'] === null || $state['ack'] === $state['sent']) {
+		if ($state['ack'] === null || $state['ack'] === $state['sent'] || !$this->lease->renew($state['connection']->id)) {
+			// Nothing to say, or another process has taken over and says it.
 			return;
 		}
 		try {

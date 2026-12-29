@@ -24,7 +24,7 @@ class CollectorStatus {
 	) {
 	}
 
-	/** @return array{lastRunAt: ?int, lastContactAt: ?int, lastDeliveredAt: ?int, lastError: ?string, lastErrorAt: ?int, failing: ?array{sequence: int, attempts: int}} */
+	/** @return array{lastRunAt: ?int, lastContactAt: ?int, lastDeliveredAt: ?int, lastError: ?string, lastErrorAt: ?int, failing: ?array{sequence: int, attempts: int, since: int}} */
 	public function get(string $connectionId): array {
 		$stored = $this->config->getValueArray(Application::APP_ID, $this->key($connectionId));
 		return [
@@ -33,20 +33,20 @@ class CollectorStatus {
 			'lastDeliveredAt' => self::int($stored['lastDeliveredAt'] ?? null),
 			'lastError' => is_string($stored['lastError'] ?? null) ? $stored['lastError'] : null,
 			'lastErrorAt' => self::int($stored['lastErrorAt'] ?? null),
-			'failing' => is_array($stored['failing'] ?? null) ? ['sequence' => (int)$stored['failing']['sequence'], 'attempts' => (int)$stored['failing']['attempts']] : null,
+			'failing' => is_array($stored['failing'] ?? null) ? ['sequence' => (int)$stored['failing']['sequence'], 'attempts' => (int)$stored['failing']['attempts'], 'since' => (int)($stored['failing']['since'] ?? $this->now())] : null,
 		];
 	}
 
 	public function ran(string $connectionId): void {
-		$this->update($connectionId, ['lastRunAt' => $this->now()]);
+		$this->note($connectionId, 'lastRunAt');
 	}
 
 	public function contacted(string $connectionId): void {
-		$this->update($connectionId, ['lastContactAt' => $this->now()]);
+		$this->note($connectionId, 'lastContactAt');
 	}
 
 	public function delivered(string $connectionId): void {
-		$this->update($connectionId, ['lastDeliveredAt' => $this->now()]);
+		$this->note($connectionId, 'lastDeliveredAt');
 	}
 
 	public function failed(string $connectionId, string $error): void {
@@ -54,31 +54,35 @@ class CollectorStatus {
 	}
 
 	/**
-	 * Someone started a document: only that it happened, not which or whose. Under
-	 * a key of its own, because a running collector rewrites the others from what
-	 * it read when it began.
+	 * Counts a failed attempt at one result.
+	 *
+	 * @return array{sequence: int, attempts: int, since: int} how many there have been, and since when
 	 */
-	public function documentStarted(string $connectionId): void {
-		$this->config->setValueInt(Application::APP_ID, 'started.' . $connectionId, $this->now());
-	}
-
-	/** When a document was last started, or 0. */
-	public function lastStartedAt(string $connectionId): int {
-		return $this->config->getValueInt(Application::APP_ID, 'started.' . $connectionId);
-	}
-
-	/** Counts a failed attempt at one result; returns how many there have been. */
-	public function failedAttempt(string $connectionId, int $sequence): int {
+	public function failedAttempt(string $connectionId, int $sequence): array {
 		$failing = $this->get($connectionId)['failing'];
-		$attempts = $failing !== null && $failing['sequence'] === $sequence ? $failing['attempts'] + 1 : 1;
-		$this->update($connectionId, ['failing' => ['sequence' => $sequence, 'attempts' => $attempts]]);
-		return $attempts;
+		$failing = $failing !== null && $failing['sequence'] === $sequence
+			? ['sequence' => $sequence, 'attempts' => $failing['attempts'] + 1, 'since' => $failing['since']]
+			: ['sequence' => $sequence, 'attempts' => 1, 'since' => $this->now()];
+		$this->update($connectionId, ['failing' => $failing]);
+		return $failing;
 	}
 
 	public function passed(string $connectionId, int $sequence): void {
 		$failing = $this->get($connectionId)['failing'];
 		if ($failing !== null && $failing['sequence'] <= $sequence) {
 			$this->update($connectionId, ['failing' => null]);
+		}
+	}
+
+	/**
+	 * To the minute is enough to see that it works. A write makes every request of
+	 * this Nextcloud read its settings anew, and waiting pages collect every few
+	 * seconds.
+	 */
+	private function note(string $connectionId, string $what): void {
+		$last = $this->config->getValueArray(Application::APP_ID, $this->key($connectionId))[$what] ?? null;
+		if (!is_int($last) || $this->now() - $last >= 60) {
+			$this->update($connectionId, [$what => $this->now()]);
 		}
 	}
 

@@ -7,7 +7,7 @@ moving parts, and none of them stores jobs.
 | --- | --- | --- |
 | **Front end** | Vue, inside Files, Contacts and the app's own pages | Template picker, contact and event pickers, file actions, the return page |
 | **Submitter** | PHP controllers and background jobs | Gathers the Nextcloud context, seals the destination, submits to Epistola |
-| **Collector** | A background job, and optionally `occ epistola:collect` | Drains Epistola's result feed and writes the PDFs |
+| **Collector** | The return page's checks, a background job, or `occ epistola:collect`; one at a time (ADR 0012) | Drains Epistola's result feed and writes the PDFs |
 
 ## Flow 1: a letter, completed on the form
 

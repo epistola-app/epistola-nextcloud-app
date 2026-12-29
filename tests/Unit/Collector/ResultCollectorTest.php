@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Tests\Unit\Collector;
 
-use OCA\Epistola\Collector\CollectorLock;
 use OCA\Epistola\Collector\CollectorStatus;
 use OCA\Epistola\Collector\Outcome;
 use OCA\Epistola\Collector\Pause;
@@ -17,9 +16,8 @@ use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\Model\CollectedResult;
 use OCA\Epistola\Tests\Support\FakeEpistola;
 use OCA\Epistola\Tests\Support\InMemoryAppConfig;
+use OCA\Epistola\Tests\Support\InMemoryLease;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\IConfig;
-use OCP\ITempManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -32,6 +30,10 @@ final class ResultCollectorTest extends TestCase {
 	private array $handled = [];
 	private int $now = 1_000_000;
 	private CollectorStatus $status;
+	private InMemoryLease $lease;
+	/** Seconds that handling one result takes. */
+	private int $handlingTakes = 0;
+	private ?int $loseLeaseAfter = null;
 	private ResultCollector $collector;
 	/** @var \Closure(Pause): ResultCollector */
 	private \Closure $build;
@@ -46,6 +48,8 @@ final class ResultCollectorTest extends TestCase {
 		$handler = $this->createStub(ResultHandler::class);
 		$handler->method('handle')->willReturnCallback(function (Connection $c, $api, CollectedResult $result): Outcome {
 			$this->handled[] = $result->sequence;
+			$this->now += $this->handlingTakes;
+			$this->lease->lost = $result->sequence === $this->loseLeaseAfter;
 			$this->script[$result->sequence] ??= [];
 			$next = array_shift($this->script[$result->sequence]) ?? Outcome::Delivered;
 			if ($next instanceof \Throwable) {
@@ -61,19 +65,12 @@ final class ResultCollectorTest extends TestCase {
 		$pause->method('for')->willReturnCallback(function (float $seconds): void {
 			$this->now += (int)ceil($seconds);
 		});
-		$temp = $this->createStub(ITempManager::class);
-		$temp->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
+		$this->lease = new InMemoryLease(fn (): int => $this->now);
 
 		[$config] = InMemoryAppConfig::create($this);
 		$this->status = new CollectorStatus($config, $time);
-		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, new CollectorLock($temp, self::instance('a')), $this->status, $time, $pause, new NullLogger());
+		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, $this->lease, $this->status, $time, $pause, new NullLogger());
 		$this->collector = ($this->build)($pause);
-	}
-
-	private static function instance(string $id): IConfig {
-		$config = self::createStub(IConfig::class);
-		$config->method('getSystemValueString')->willReturn($id);
-		return $config;
 	}
 
 	private function feed(int ...$sequences): void {
@@ -124,6 +121,7 @@ final class ResultCollectorTest extends TestCase {
 		$this->script[1] = array_fill(0, ResultCollector::MAX_ATTEMPTS, new TransientFailure('corrupt'));
 		for ($run = 0; $run < ResultCollector::MAX_ATTEMPTS; $run++) {
 			$this->collector->run([$this->connection], 0);
+			$this->now += 5 * 60;
 		}
 		$this->assertSame(2, $this->epistola->cursor);
 		$this->assertSame(array_merge(array_fill(0, ResultCollector::MAX_ATTEMPTS, 1), [2]), $this->handled);
@@ -168,18 +166,12 @@ final class ResultCollectorTest extends TestCase {
 	}
 
 	public function testASecondCollectorForTheSameConnectionStandsAside(): void {
-		$temp = $this->createStub(ITempManager::class);
-		$temp->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
-		$first = new CollectorLock($temp, self::instance('a'));
-		$this->assertTrue($first->acquire('default'));
-		try {
-			$this->feed(1);
-			$report = $this->collector->run([$this->connection], 0);
-			$this->assertArrayHasKey('default', $report->skipped);
-			$this->assertSame([], $this->handled);
-		} finally {
-			$first->release('default');
-		}
+		$this->lease->rows['default'] = ['holder' => 'someone else', 'until' => $this->now + 60];
+		$this->feed(1);
+		$this->assertArrayHasKey('default', $this->collector->run([$this->connection], 0)->skipped);
+		$this->assertArrayHasKey('default', $this->collector->turn($this->connection)->skipped);
+		$this->assertSame([], $this->handled);
+		$this->assertSame([], $this->epistola->acknowledgements, 'Epistola is not asked');
 	}
 
 	public function testAnUnexpectedErrorIsAlsoGivenUpSoItNeverBlocksTheRest(): void {
@@ -187,6 +179,7 @@ final class ResultCollectorTest extends TestCase {
 		$this->script[1] = array_fill(0, ResultCollector::MAX_ATTEMPTS, new \TypeError('a bug in a storage app'));
 		for ($run = 0; $run < ResultCollector::MAX_ATTEMPTS; $run++) {
 			$this->collector->run([$this->connection], 0);
+			$this->now += 5 * 60;
 		}
 		$this->assertSame(2, $this->epistola->cursor);
 	}
@@ -219,17 +212,56 @@ final class ResultCollectorTest extends TestCase {
 		$this->assertSame(50, $this->epistola->cursor);
 	}
 
-	public function testTwoNextcloudsOnOneHostDoNotShareALock(): void {
-		$temp = $this->createStub(ITempManager::class);
-		$temp->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
-		$first = new CollectorLock($temp, self::instance('a'));
-		$second = new CollectorLock($temp, self::instance('b'));
-		try {
-			$this->assertTrue($first->acquire('default'));
-			$this->assertTrue($second->acquire('default'));
-		} finally {
-			$first->release('default');
-			$second->release('default');
+	public function testAShortOutageLosesNothingHoweverOftenPagesTry(): void {
+		$this->feed(1);
+		$this->script[1] = array_fill(0, 30, new TransientFailure('Epistola is restarting'));
+		for ($second = 0; $second < 10 * 60; $second += 2) {
+			$this->collector->turn($this->connection);
+			$this->now += 2;
 		}
+		$this->assertSame(0, $this->epistola->cursor, 'not given up');
+		$this->assertLessThanOrEqual(20, count($this->handled), 'and not tried every two seconds');
+
+		$this->script[1] = [];
+		$this->now += ResultCollector::PAUSE_AFTER_FAILURE_SECONDS;
+		$this->assertSame(1, $this->collector->turn($this->connection)->total('default', Outcome::Delivered));
+	}
+
+	public function testManyPagesMakeOneCheckEveryTwoSeconds(): void {
+		for ($second = 0; $second < 20; $second++) {
+			for ($page = 0; $page < 100; $page++) {
+				$this->collector->turn($this->connection);
+			}
+			$this->now++;
+		}
+		$this->assertCount(10, $this->epistola->acknowledgements);
+	}
+
+	public function testATurnStopsInTimeAndTheNextOneGoesOn(): void {
+		$this->feed(...range(1, 20));
+		$this->handlingTakes = 1;
+		$this->collector->turn($this->connection);
+		$this->assertSame(range(1, ResultCollector::TURN_SECONDS), $this->handled);
+		$this->assertSame(ResultCollector::TURN_SECONDS, $this->epistola->cursor);
+
+		$this->now += ResultCollector::PAUSE_SECONDS;
+		$this->collector->turn($this->connection);
+		$this->assertSame(range(1, 20), $this->handled, 'each once');
+	}
+
+	public function testTheBackgroundJobNeedNotWaitForThePauseBetweenPages(): void {
+		$this->collector->turn($this->connection);
+		$this->feed(1);
+		$this->assertArrayHasKey('default', $this->collector->turn($this->connection)->skipped);
+		$this->assertSame(1, $this->collector->run([$this->connection], 0)->total('default', Outcome::Delivered));
+	}
+
+	public function testWhoLostTheLeaseStopsAndAcknowledgesNothing(): void {
+		$this->feed(1, 2, 3);
+		$this->loseLeaseAfter = 2;
+		$this->collector->run([$this->connection], 0);
+
+		$this->assertSame([1, 2], $this->handled);
+		$this->assertSame(0, $this->epistola->cursor, 'the process that took over acknowledges');
 	}
 }

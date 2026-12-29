@@ -40,16 +40,16 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { errorMessage, fetchJob } from '../api.ts'
+import { askJob, checkJob, errorMessage, errorStatus, knownProof } from '../api.ts'
 
 const initial = loadState<{ connectionId: string, requestId: string, reportedStatus: string }>('epistola', 'return')
 
-// Nextcloud's background jobs deliver within seconds when they are listening,
-// and otherwise at their next run, up to five minutes away. The page asks often
-// at first, then less, and stops after a run must have passed.
-const POLL_MS = 2000
-const SLOW_POLL_MS = 5000
-const SLOW_AFTER_MS = 60 * 1000
+// Each check may deliver what is ready, for everyone, so a document arrives within
+// seconds. The page asks less often as it waits longer, so many of them together
+// stay light, and stops when a run of Nextcloud's cron must have passed as well.
+const FIRST_MS = 2000
+const LAST_MS = 10 * 1000
+const QUICK_CHECKS = 5
 const GIVE_UP_MS = 6 * 60 * 1000
 
 const job = ref<JobView | null>(null)
@@ -70,7 +70,7 @@ const heading = computed(() => {
 	case 'failed':
 		return t('epistola', 'The document could not be created')
 	case 'cancelled':
-		return t('epistola', 'The form was cancelled')
+		return job.value.problem === 'expired' ? t('epistola', 'The form has expired') : t('epistola', 'The form was cancelled')
 	case 'awaiting-input':
 		return t('epistola', 'The form is not finished yet')
 	default:
@@ -85,13 +85,16 @@ const description = computed(() => {
 	if (gaveUp.value) {
 		return t('epistola', 'It is taking longer than usual. The document will appear in {folder}, and you will get a notification.', { folder: job.value?.folderPath ?? '/' })
 	}
+	if (job.value?.problem === 'no-room') {
+		return t('epistola', 'There is not enough storage left in {folder}. Free up space and create the document again.', { folder: job.value.folderPath ?? '/' })
+	}
 	if (job.value?.state === 'failed') {
 		return t('epistola', 'Try again. If it fails again, give your administrator this reference: {reference}', { reference: initial.requestId })
 	}
 	if (job.value?.state === 'cancelled') {
 		return t('epistola', 'No document was created.')
 	}
-	return job.value?.folderPath ? t('epistola', 'It will be saved in {folder}, usually within a few minutes. You can leave this page: you will get a notification.', { folder: job.value.folderPath }) : ''
+	return job.value?.folderPath ? t('epistola', 'It will be saved in {folder}. If you leave this page, it arrives within a few minutes and you get a notification.', { folder: job.value.folderPath }) : ''
 })
 
 function fileUrl(fileId: number): string {
@@ -104,22 +107,56 @@ function folderUrl(path: string): string {
 
 let timer: ReturnType<typeof setTimeout> | undefined
 const startedAt = Date.now()
+let checks = 0
+// Epistola knows of a form that was left; Nextcloud does not. A form that was
+// submitted needs no question.
+let ask = !['pending', 'in-progress', 'completed'].includes(initial.reportedStatus)
+
+async function look(): Promise<JobView> {
+	const proof = knownProof(initial.requestId)
+	if (proof !== null && !ask) {
+		try {
+			return await checkJob(proof)
+		} catch (e) {
+			if (errorStatus(e) !== 410) {
+				throw e
+			}
+			// The proof has expired: ask, which gives a new one.
+		}
+	}
+	const answer = await askJob(initial.connectionId, initial.requestId)
+	ask = knownProof(initial.requestId) === null
+	return answer
+}
+
+function nextDelay(): number {
+	const delay = Math.min(FIRST_MS * 1.2 ** Math.max(0, checks - QUICK_CHECKS), LAST_MS)
+	// Pages opened together do not keep asking together.
+	return delay * (0.9 + Math.random() * 0.2)
+}
 
 async function poll(): Promise<void> {
+	const last = Date.now() - startedAt > GIVE_UP_MS
+	// Before giving up, hear it from Epistola: a job cancelled there ends without a trace here.
+	ask ||= last
 	try {
-		job.value = await fetchJob(initial.connectionId, initial.requestId)
+		job.value = await look()
 	} catch (e) {
-		error.value = errorMessage(e, t('epistola', 'This document could not be found.'))
-		return
+		if (errorStatus(e) === 404) {
+			error.value = errorMessage(e, t('epistola', 'This document could not be found.'))
+			return
+		}
+		// Anything else may pass; the document is on its way regardless.
 	}
 	if (finished.value) {
 		return
 	}
-	if (Date.now() - startedAt > GIVE_UP_MS) {
+	if (last) {
 		gaveUp.value = true
 		return
 	}
-	timer = setTimeout(poll, Date.now() - startedAt > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS)
+	checks++
+	timer = setTimeout(poll, nextDelay())
 }
 
 onMounted(() => {

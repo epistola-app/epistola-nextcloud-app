@@ -15,14 +15,14 @@
 ### What you need
 
 - **Epistola Suite 2.2 or later**, with an account in it for your organisation (a tenant). This app connects to Epistola and does nothing without it. More about Epistola: [epistola.app](https://epistola.app)
-- **Background jobs set to Cron**, as Nextcloud recommends (Administration settings → Basic settings).
+- Recommended: **background jobs set to Cron** (Administration settings → Basic settings).
 
 ### Setting it up
 
 1. **In Epistola**, create an application for this Nextcloud only. Give its API key the permissions `CATALOG_VIEW`, `TEMPLATE_VIEW`, `DOCUMENT_GENERATE` and `DOCUMENT_VIEW`, and add the address of your Nextcloud as an allowed return URL.
 2. **In Nextcloud**, open Administration settings → Epistola. Enter the API URL, the tenant and the API key, save, and choose Test connection.
 
-That is all: open Epistola from the app menu and create a document. Finished documents arrive with Nextcloud's background jobs, usually within a few minutes. The [administrator's guide](https://github.com/epistola-app/epistola-nextcloud-app/blob/main/docs/admin.md) has the details, how to deliver every document within seconds, and what to check when documents do not arrive.
+That is all: open Epistola from the app menu and create a document. It arrives within seconds while you wait, and within a few minutes when you close the page. The [administrator's guide](https://github.com/epistola-app/epistola-nextcloud-app/blob/main/docs/admin.md) has the details, and what to check when documents do not arrive.
 
 ### Privacy
 

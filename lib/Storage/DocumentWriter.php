@@ -8,6 +8,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotEnoughSpaceException;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IUser;
 
@@ -49,6 +50,15 @@ class DocumentWriter {
 
 	public function homeFolder(IUser $user): Folder {
 		return $this->rootFolder->getUserFolder($user->getUID());
+	}
+
+	public function find(Folder $folder, string $name): ?File {
+		try {
+			$node = $folder->get($name);
+		} catch (NotFoundException) {
+			return null;
+		}
+		return $node instanceof File ? $node : null;
 	}
 
 	public function exists(Folder $folder, string $name): bool {

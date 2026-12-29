@@ -9,11 +9,11 @@ one file per change.
 
 ## [0.1.0-beta.1] - 2026-12-29
 
-The first beta of Epistola for Nextcloud: start a document from an Epistola template in the folder you are working in, and receive the PDF there. It needs Nextcloud 35 with its background jobs set to Cron, and an Epistola Suite 2.2 or later. It is meant for small tests, on a test server: every open waiting page asks Epistola for its document's status every few seconds, which is too much when many people create documents at once.
+The first beta of Epistola for Nextcloud: start a document from an Epistola template in the folder you are working in, and receive the PDF there. It needs Nextcloud 35 and an Epistola Suite 2.2 or later. Try it on a test server first.
 
 - feat(admin): **Administrators connect Nextcloud to an Epistola application.** The settings page holds the connection, tests it, and shows how the collector is doing. `occ epistola:connection:set` and `occ epistola:connection:list` do the same from the command line. Connections are a list keyed by id; this release configures one. The administrator's guide, `docs/admin.md`, covers the permissions, the return URL, how soon documents arrive, and what to check when documents do not arrive.
 
-- feat(collector): **Finished documents are delivered by Nextcloud's own background jobs.** There is no cron job to add. Every run of Nextcloud's cron delivers what is waiting, and goes on listening while people are creating documents. `occ epistola:collect`, run from cron as well, delivers every document within seconds. The app acknowledges only what it has handled, and gives up a result that fails five runs in a row, so that result does not block the rest.
+- feat(collector): **Finished documents arrive by themselves, with nothing to set up.** Whoever waits on the page after the form gets the document within seconds; Nextcloud's background jobs deliver the others. However many people wait, one request at a time asks Epistola what is finished, at most every two seconds from a whole Nextcloud. Each file is created as its owner. The app acknowledges only what it has handled, and tries a result that fails for at least twenty minutes before it gives it up, so that result does not block the rest.
 
 - **[user]** feat(documents): **Create documents from Epistola templates in Nextcloud 35.** Start from the app, which shows each catalog's templates as searchable cards, or from the New menu of the folder you are in. Choose a recipient from your contacts and a folder, and complete Epistola's form, prefilled from your profile, the contact and your organisation. The PDF arrives in the folder with a notification, tagged `epistola` and `epistola:<catalog>/<template>`.
 

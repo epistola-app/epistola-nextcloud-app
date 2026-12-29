@@ -46,6 +46,26 @@ class NotificationSender {
 		$this->send($user, $requestId, self::FORM_EXPIRED, ['template' => $templateKey]);
 	}
 
+	/**
+	 * Which of the outcomes above the user was told about a request, or null: also
+	 * when they dismissed the notification, or the notifications app is off.
+	 */
+	public function outcomeOf(IUser $user, string $requestId): ?string {
+		$about = $this->notifications->createNotification()
+			->setApp(Application::APP_ID)
+			->setUser($user->getUID())
+			->setObject('generation', $requestId);
+		if ($this->notifications->getCount($about) === 0) {
+			return null;
+		}
+		foreach ([self::DOCUMENT_READY, self::DOCUMENT_FAILED, self::DOCUMENT_DID_NOT_FIT, self::FORM_EXPIRED] as $subject) {
+			if ($this->notifications->getCount($about->setSubject($subject)) > 0) {
+				return $subject;
+			}
+		}
+		return null;
+	}
+
 	/** @param array<string, mixed> $parameters */
 	private function send(IUser $user, string $requestId, string $subject, array $parameters): void {
 		$notification = $this->notifications->createNotification();

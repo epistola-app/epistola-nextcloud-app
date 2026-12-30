@@ -11,8 +11,7 @@ use OCP\IAppConfig;
 /**
  * What an administrator needs to see that collection works, per connection:
  * when it last ran, last reached Epistola, last delivered, and the last error.
- * Also the one result that keeps failing, counted across runs, so it is given up
- * rather than blocking every result behind it.
+ * Also the [Backlog] of results Epistola will send again.
  *
  * Holds no personal data: an error is a class of failure, not a message that
  * might quote a destination.
@@ -24,7 +23,7 @@ class CollectorStatus {
 	) {
 	}
 
-	/** @return array{lastRunAt: ?int, lastContactAt: ?int, lastDeliveredAt: ?int, lastError: ?string, lastErrorAt: ?int, failing: ?array{sequence: int, attempts: int, since: int}} */
+	/** @return array{lastRunAt: ?int, lastContactAt: ?int, lastDeliveredAt: ?int, lastError: ?string, lastErrorAt: ?int} */
 	public function get(string $connectionId): array {
 		$stored = $this->config->getValueArray(Application::APP_ID, $this->key($connectionId));
 		return [
@@ -33,7 +32,6 @@ class CollectorStatus {
 			'lastDeliveredAt' => self::int($stored['lastDeliveredAt'] ?? null),
 			'lastError' => is_string($stored['lastError'] ?? null) ? $stored['lastError'] : null,
 			'lastErrorAt' => self::int($stored['lastErrorAt'] ?? null),
-			'failing' => is_array($stored['failing'] ?? null) ? ['sequence' => (int)$stored['failing']['sequence'], 'attempts' => (int)$stored['failing']['attempts'], 'since' => (int)($stored['failing']['since'] ?? $this->now())] : null,
 		];
 	}
 
@@ -54,24 +52,17 @@ class CollectorStatus {
 	}
 
 	/**
-	 * Counts a failed attempt at one result.
-	 *
-	 * @return array{sequence: int, attempts: int, since: int} how many there have been, and since when
+	 * The results that failed, and those behind the first of them that were handled
+	 * already. Epistola's cursor cannot pass a result that failed, so everything
+	 * from there on comes again; this says what not to do twice. Sequence numbers
+	 * only, and gone as soon as the cursor has moved on.
 	 */
-	public function failedAttempt(string $connectionId, int $sequence): array {
-		$failing = $this->get($connectionId)['failing'];
-		$failing = $failing !== null && $failing['sequence'] === $sequence
-			? ['sequence' => $sequence, 'attempts' => $failing['attempts'] + 1, 'since' => $failing['since']]
-			: ['sequence' => $sequence, 'attempts' => 1, 'since' => $this->now()];
-		$this->update($connectionId, ['failing' => $failing]);
-		return $failing;
+	public function backlog(string $connectionId): Backlog {
+		return Backlog::fromArray($this->config->getValueArray(Application::APP_ID, $this->key($connectionId))['backlog'] ?? null);
 	}
 
-	public function passed(string $connectionId, int $sequence): void {
-		$failing = $this->get($connectionId)['failing'];
-		if ($failing !== null && $failing['sequence'] <= $sequence) {
-			$this->update($connectionId, ['failing' => null]);
-		}
+	public function keepBacklog(string $connectionId, Backlog $backlog): void {
+		$this->update($connectionId, ['backlog' => $backlog->isEmpty() ? null : $backlog->toArray()]);
 	}
 
 	/**

@@ -36,6 +36,15 @@ class DocumentTagger {
 		});
 	}
 
+	/** Whether it has the tag every generated document gets. */
+	public function isTagged(File $file): bool {
+		try {
+			return $this->mapper->haveTag((string)$file->getId(), 'files', $this->tags->getTag(self::TAG, true, true)->getId());
+		} catch (TagNotFoundException) {
+			return false;
+		}
+	}
+
 	private function tagId(string $name): string {
 		try {
 			return $this->tags->getTag($name, true, true)->getId();

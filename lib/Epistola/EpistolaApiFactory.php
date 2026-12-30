@@ -14,7 +14,8 @@ class EpistolaApiFactory {
 	) {
 	}
 
-	public function forConnection(Connection $connection): EpistolaApi {
-		return new HttpEpistolaApi($this->clientService->newClient(), $connection, $this->identity);
+	/** @param ?string $nodeId the node to collect for, when it is not this server */
+	public function forConnection(Connection $connection, ?string $nodeId = null): EpistolaApi {
+		return new HttpEpistolaApi($this->clientService->newClient(), $connection, $this->identity, $nodeId);
 	}
 }

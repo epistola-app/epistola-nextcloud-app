@@ -12,6 +12,7 @@ use OCA\Epistola\Collector\ResultHandler;
 use OCA\Epistola\Collector\TransientFailure;
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\OrganisationDetails;
+use OCA\Epistola\Epistola\ClientIdentity;
 use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\Model\CollectedResult;
 use OCA\Epistola\Tests\Support\FakeEpistola;
@@ -62,7 +63,7 @@ final class ResultCollectorTest extends TestCase {
 		$handler->method('giveUp')->willReturn(Outcome::Reported);
 		$handler->method('deleteDelivered')->willReturnCallback(function ($api, array $ids): void {
 			if ($ids !== []) {
-				$this->deletions[] = ['ids' => $ids, 'cursor' => $this->epistola->cursor, 'held' => ($this->lease->rows['default']['holder'] ?? null) !== null];
+				$this->deletions[] = ['ids' => $ids, 'cursor' => $this->epistola->cursor, 'held' => ($this->lease->rows['default server-1']['holder'] ?? null) !== null];
 			}
 		});
 
@@ -74,9 +75,11 @@ final class ResultCollectorTest extends TestCase {
 		});
 		$this->lease = new InMemoryLease(fn (): int => $this->now);
 
+		$identity = $this->createStub(ClientIdentity::class);
+		$identity->method('nodeId')->willReturn('server-1');
 		[$config] = InMemoryAppConfig::create($this);
 		$this->status = new CollectorStatus($config, $time);
-		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, $this->lease, $this->status, $time, $pause, new NullLogger());
+		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, $this->lease, $this->status, $identity, $time, $pause, new NullLogger());
 		$this->collector = ($this->build)($pause);
 	}
 
@@ -122,7 +125,7 @@ final class ResultCollectorTest extends TestCase {
 		$this->assertSame([1, 2, 3, 4, 5, 2], $this->handled);
 		$this->assertSame(5, $this->epistola->cursor);
 		$this->assertSame(['document-2', 'document-3', 'document-4', 'document-5'], $this->deletions[1]['ids']);
-		$this->assertTrue($this->status->backlog('default')->isEmpty());
+		$this->assertTrue($this->lease->backlog('default', 'server-1')->isEmpty());
 	}
 
 	public function testAResultThatKeepsFailingIsGivenUpInTheEnd(): void {
@@ -197,7 +200,7 @@ final class ResultCollectorTest extends TestCase {
 	}
 
 	public function testASecondCollectorForTheSameConnectionStandsAside(): void {
-		$this->lease->rows['default'] = ['holder' => 'someone else', 'until' => $this->now + 60];
+		$this->lease->rows['default server-1'] = ['holder' => 'someone else', 'until' => $this->now + 60, 'seen' => 0, 'partitions' => null, 'backlog' => null];
 		$this->feed(1);
 		$this->assertArrayHasKey('default', $this->collector->run([$this->connection], 0)->skipped);
 		$this->assertArrayHasKey('default', $this->collector->turn($this->connection)->skipped);

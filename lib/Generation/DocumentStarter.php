@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Generation;
 
+use OCA\Epistola\Collector\DeliveryLease;
 use OCA\Epistola\Connection\ConnectionRepository;
 use OCA\Epistola\Context\ContactDirectory;
 use OCA\Epistola\Context\NextcloudContextBuilder;
 use OCA\Epistola\Destination\Destination;
 use OCA\Epistola\Destination\DestinationSealer;
+use OCA\Epistola\Epistola\ClientIdentity;
 use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\Model\GenerationRequest;
 use OCA\Epistola\Epistola\Model\Interaction;
@@ -39,6 +41,8 @@ class DocumentStarter {
 		private readonly IFactory $l10nFactory,
 		private readonly ITimeFactory $time,
 		private readonly JobProofs $proofs,
+		private readonly DeliveryLease $lease,
+		private readonly ClientIdentity $identity,
 	) {
 	}
 
@@ -72,6 +76,7 @@ class DocumentStarter {
 			interaction: $command->mode === GenerationMode::Interactive
 				? new Interaction(InteractionTrigger::Always, $returnUrl, $choice->templateName, self::locale($this->l10nFactory->getUserLanguage($user)))
 				: null,
+			routingKey: $this->lease->partitions($connection->id, $this->identity->nodeId())?->routingKey(),
 		));
 
 		$nextUrl = $submission->formUrl;

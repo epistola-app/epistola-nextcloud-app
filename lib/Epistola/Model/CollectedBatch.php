@@ -10,6 +10,8 @@ final readonly class CollectedBatch {
 		public array $results,
 		/** More results are waiting: poll again at once. */
 		public bool $hasMore,
+		/** What part of the results the asking node gets now. */
+		public ?Partitions $partitions = null,
 	) {
 	}
 }

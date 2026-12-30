@@ -14,6 +14,7 @@ use OCA\Epistola\Epistola\Model\GenerationRequest;
 use OCA\Epistola\Epistola\Model\JobItem;
 use OCA\Epistola\Epistola\Model\JobState;
 use OCA\Epistola\Epistola\Model\JobStatus;
+use OCA\Epistola\Epistola\Model\Partitions;
 use OCA\Epistola\Epistola\Model\Submission;
 use OCA\Epistola\Epistola\Model\Template;
 use OCA\Epistola\Epistola\Model\TemplateRelease;
@@ -39,6 +40,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 		private readonly IClient $client,
 		private readonly Connection $connection,
 		private readonly ClientIdentity $identity,
+		private readonly ?string $nodeId = null,
 	) {
 	}
 
@@ -190,6 +192,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 		$results = [];
 		$hasMore = false;
 		$sawMeta = false;
+		$partitions = null;
 		foreach (preg_split('/\r?\n/', $body) ?: [] as $line) {
 			if (trim($line) === '') {
 				continue;
@@ -200,6 +203,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 			}
 			if (($node['_meta'] ?? false) === true) {
 				$hasMore = ($node['hasMore'] ?? false) === true;
+				$partitions = Partitions::parse($node['partitions'] ?? null);
 				$sawMeta = true;
 				continue;
 			}
@@ -223,7 +227,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 			throw new EpistolaUnavailable('The collect feed ended without its meta line');
 		}
 		usort($results, static fn (CollectedResult $a, CollectedResult $b): int => $a->sequence <=> $b->sequence);
-		return new CollectedBatch($results, $hasMore);
+		return new CollectedBatch($results, $hasMore, $partitions);
 	}
 
 	/**
@@ -255,7 +259,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 			'Authorization' => 'ApiKey ' . $this->connection->apiKey(),
 			'Accept' => self::JSON . ', ' . self::PROBLEM,
 			'User-Agent' => $this->identity->userAgent(),
-			'X-EP-Node-Id' => $this->identity->nodeId(),
+			'X-EP-Node-Id' => $this->nodeId ?? $this->identity->nodeId(),
 		];
 		$options['timeout'] = self::TIMEOUT_SECONDS;
 		$options['http_errors'] = false;

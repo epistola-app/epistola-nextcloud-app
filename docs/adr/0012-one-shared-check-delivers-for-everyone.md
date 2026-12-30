@@ -2,8 +2,8 @@
 
 Date: 2026-12-29
 
-- Status: Accepted
-- Related: 0003, 0004, 0005, 0007
+- Status: Accepted; point 8 replaced by 0013
+- Related: 0003, 0004, 0005, 0007, 0013
 
 ## Context
 
@@ -54,7 +54,8 @@ wait on start it.** No status request is made per document.
    the request, the user, the folder and an end date. It is not the
    `correlationId`. The page sends it with every check. Only without a proof, as
    in another browser, does Nextcloud ask Epistola, once, and issue one.
-8. **All servers are one node to Epistola.** Only one collects at a time, so the
+8. *Replaced by ADR 0013: each server is a node, with its own lease.*
+   **All servers are one node to Epistola.** Only one collects at a time, so the
    node id is the instance's, without the hostname. Partitions then have no other
    node to move to.
 9. **The background job drains and stops.** It no longer listens for four minutes.

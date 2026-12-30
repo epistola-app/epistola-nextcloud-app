@@ -17,6 +17,15 @@ Create an application for this Nextcloud, used by nothing else: the app
 collects every finished document of its application, and acknowledges results
 it does not recognise so they do not come back (ADR 0003, ADR 0005).
 
+- **One Nextcloud on several servers** needs one application. Its servers divide
+  the work among themselves (ADR 0013). They need different host names and the
+  right time.
+- **Several Nextclouds** need an application each, also within one tenant. Two that
+  share one get each other's documents, and those are lost.
+- **A copy of a Nextcloud**, such as a test server made from production, has the same
+  key and collects production's documents into the copy. Before the copy goes
+  online, give it a key of another application, or keep it from reaching Epistola.
+
 Give its API key these permissions:
 
 | Permission | For |
@@ -68,9 +77,9 @@ whoever closed it, Nextcloud's background jobs do the same, normally every five
 minutes. That is why Nextcloud's recommended setting matters: **Administration
 settings → Basic settings → Background jobs → Cron**.
 
-However many people wait, one request at a time goes to Epistola to ask what is
-finished, at most every two seconds, from all servers of a Nextcloud together
-(ADR 0012). No service, crontab line or shared cache has to be added.
+However many people wait, each server asks Epistola what is finished with one
+request at a time, at most every two seconds, and collects for a server that has
+gone quiet as well (ADR 0012, ADR 0013). No service, crontab line or shared cache has to be added.
 
 `php occ epistola:collect` delivers what is waiting at once, for trying things
 out. With `--max-runtime=<seconds>` it goes on listening.

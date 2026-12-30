@@ -126,8 +126,8 @@ ADR 0012 replaces who runs the collector, and with it most of the amendment abov
 - The pages people wait on run it, one at a time per connection. No crontab line or
   service is needed for delivery within seconds.
 - The background job delivers what is waiting and stops; it no longer listens.
-- All servers of one Nextcloud are one node to Epistola, and a lease in the database
-  lets one of them collect at a time.
+- A lease in the database lets one process collect at a time. (Since ADR 0013: per
+  server, each of which is a node to Epistola.)
 - `occ epistola:collect` stays, for trying things out and delivering by hand.
 
 Unchanged: Nextcloud stores no jobs, the cursor lives in Epistola, and a result is

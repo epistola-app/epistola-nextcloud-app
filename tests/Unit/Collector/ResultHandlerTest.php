@@ -118,14 +118,14 @@ final class ResultHandlerTest extends TestCase {
 		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
 
 		$this->assertSame(Outcome::Delivered, $outcome);
-		$this->assertSame(['Brief - Bob - 2026-12-16 (0193a1b2).pdf' => '%PDF-1.7 the letter'], $this->written);
+		$this->assertSame(['Brief - Bob - 2026-12-16 (000000000005).pdf' => '%PDF-1.7 the letter'], $this->written);
 		$this->assertSame(['epistola-demo/simple-letter'], $this->tagged);
 		$this->assertSame(['documentReady'], $this->notified);
 		$this->assertSame(['alice.van.dijk'], $this->actedAs, 'in the files of its owner, as its owner');
 	}
 
 	public function testAResultDeliveredTwiceIsWrittenOnce(): void {
-		$this->existing[] = 'Brief - Bob - 2026-12-16 (0193a1b2).pdf';
+		$this->existing[] = 'Brief - Bob - 2026-12-16 (000000000005).pdf';
 		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
 
 		$this->assertSame(Outcome::AlreadyDelivered, $outcome);

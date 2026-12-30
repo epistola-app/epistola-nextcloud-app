@@ -211,6 +211,6 @@ final class DocumentStarterTest extends TestCase {
 		$started = $this->starter()->start($this->user, $this->command());
 
 		$this->assertSame('proof for alice', $started->proof);
-		$this->assertEquals([new JobProof('default', $started->requestId, 85, 'Simple Letter - Bob de Vries - 2026-12-16 (0193a1b2).pdf')], $this->proven);
+		$this->assertEquals([new JobProof('default', $started->requestId, 85, 'Simple Letter - Bob de Vries - 2026-12-16 (000000000001).pdf')], $this->proven);
 	}
 }

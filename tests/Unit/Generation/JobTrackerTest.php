@@ -158,11 +158,11 @@ final class JobTrackerTest extends TestCase {
 
 	public function testACompletedJobShowsTheFileTheCollectorWrote(): void {
 		$this->job(JobState::Completed);
-		$this->folderContents = [$this->file('Ander (01a27e30).pdf', 1), $this->file('Brief (01a27e35).pdf', 158)];
+		$this->folderContents = [$this->file('Ander (35be206e4540).pdf', 1), $this->file('Brief (35be206e4543).pdf', 158)];
 		$view = $this->tracker->ask(self::user('alice'), 'default', self::REQUEST);
 
 		$this->assertSame(158, $view->fileId);
-		$this->assertSame('Brief (01a27e35).pdf', $view->fileName);
+		$this->assertSame('Brief (35be206e4543).pdf', $view->fileName);
 	}
 
 	public function testACompletedJobNotYetCollectedIsNotDeliveredYet(): void {
@@ -177,7 +177,7 @@ final class JobTrackerTest extends TestCase {
 		$this->assertNull($this->tracker->ask(self::user('alice'), 'default', self::REQUEST)->formUrl);
 	}
 
-	private function proof(?string $fileName = 'Brief (01a27e35).pdf', string $user = 'alice'): string {
+	private function proof(?string $fileName = 'Brief (35be206e4543).pdf', string $user = 'alice'): string {
 		return serialize([$user, new JobProof('default', self::REQUEST, 85, $fileName)]);
 	}
 
@@ -193,12 +193,12 @@ final class JobTrackerTest extends TestCase {
 	public function testTheProofFromAskingIsGoodForChecking(): void {
 		$this->job(JobState::Pending);
 		$proof = $this->tracker->ask(self::user('alice'), 'default', self::REQUEST)->proof;
-		$this->folderContents = [$this->file('Brief (01a27e35).pdf', 158)];
+		$this->folderContents = [$this->file('Brief (35be206e4543).pdf', 158)];
 		$this->assertSame(158, $this->tracker->check(self::user('alice'), (string)$proof)->fileId);
 	}
 
 	public function testADocumentThatIsThereNeedsNoTurn(): void {
-		$this->folderContents = [$this->file('Brief (01a27e35).pdf', 158)];
+		$this->folderContents = [$this->file('Brief (35be206e4543).pdf', 158)];
 		$view = $this->tracker->check(self::user('alice'), $this->proof());
 
 		$this->assertTrue($view->delivered);
@@ -208,7 +208,7 @@ final class JobTrackerTest extends TestCase {
 
 	public function testThePageThatDeliversSeesItsOwnDocumentAtOnce(): void {
 		$this->onTurn = function (): void {
-			$this->folderContents = [$this->file('Brief (01a27e35).pdf', 158)];
+			$this->folderContents = [$this->file('Brief (35be206e4543).pdf', 158)];
 		};
 		$this->assertSame(158, $this->tracker->check(self::user('alice'), $this->proof())->fileId);
 	}

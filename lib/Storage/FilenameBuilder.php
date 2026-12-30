@@ -8,9 +8,10 @@ namespace OCA\Epistola\Storage;
  * Names generated documents.
  *
  * The name asked of Epistola at submission reads well: template, recipient, date.
- * The name written carries the start of Epistola's request id as well, so a
- * result delivered twice lands on the same file, and two documents that would
- * read alike never overwrite each other (ADR 0003).
+ * The name written carries the end of Epistola's request id as well, so a result
+ * delivered twice lands on the same file, and two documents that would read alike
+ * are told apart (ADR 0003). The end, because the id is a UUIDv7: its first eight
+ * characters are the clock, and the same for every document of about a minute.
  */
 final class FilenameBuilder {
 	private const MAX_BASENAME = 150;
@@ -22,8 +23,12 @@ final class FilenameBuilder {
 
 	public static function forResult(?string $requestedName, string $requestId, string $templateKey): string {
 		$base = $requestedName !== null && $requestedName !== '' ? preg_replace('/\.pdf$/i', '', $requestedName) : $templateKey;
-		$suffix = ' (' . substr(str_replace('-', '', $requestId), 0, 8) . ')';
-		return self::clean((string)$base) . $suffix . '.pdf';
+		return self::clean((string)$base) . self::ending($requestId);
+	}
+
+	/** How the name of the document of a request ends, whatever it starts with. */
+	public static function ending(string $requestId): string {
+		return ' (' . substr(str_replace('-', '', $requestId), -12) . ').pdf';
 	}
 
 	private static function clean(string $name): string {

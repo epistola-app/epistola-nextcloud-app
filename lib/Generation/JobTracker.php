@@ -135,7 +135,7 @@ class JobTracker {
 
 	/** The collector names the file after the request (FilenameBuilder::forResult). */
 	private function findFile(Folder $folder, string $requestId): ?File {
-		$suffix = ' (' . substr(str_replace('-', '', $requestId), 0, 8) . ').pdf';
+		$suffix = FilenameBuilder::ending($requestId);
 		foreach ($folder->getDirectoryListing() as $node) {
 			if ($node instanceof File && str_ends_with($node->getName(), $suffix)) {
 				return $node;

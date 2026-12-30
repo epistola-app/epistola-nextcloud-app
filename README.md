@@ -14,7 +14,7 @@ Epistola's form, and the PDF lands in your folder.
 | ![Epistola's form, prefilled, with a preview of the letter](screenshots/2-complete-the-form.png) | ![The letter in the Files app, tagged epistola](screenshots/4-in-your-files.png) |
 
 > **Status: 0.1.0-beta.1, the first beta.** It works end to end against Epistola
-> Suite 2.2.0-rc.1 on a local Nextcloud 35, and is tested against the Epistola
+> Suite 2.2.2 on a local Nextcloud 35, and is tested against the Epistola
 > contract's mock server. It has not yet run on a production Nextcloud. What is
 > still open is in [`docs/open-questions.md`](docs/open-questions.md).
 

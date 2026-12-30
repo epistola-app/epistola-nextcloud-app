@@ -82,6 +82,18 @@ final class Backlog {
 		return $this->handled[$sequence] ?? null;
 	}
 
+	/**
+	 * Forgets what did not come again though everything unacknowledged did: another
+	 * node has it now, with the partition it is in.
+	 *
+	 * @param list<int> $sequences
+	 */
+	public function keepOnly(array $sequences): void {
+		$came = array_flip($sequences);
+		$this->failing = array_intersect_key($this->failing, $came);
+		$this->handled = array_intersect_key($this->handled, $came);
+	}
+
 	/** The cursor may pass it, so it will not come again. */
 	public function forget(int $sequence): void {
 		unset($this->failing[$sequence], $this->handled[$sequence]);

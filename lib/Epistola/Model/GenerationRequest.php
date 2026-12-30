@@ -15,6 +15,8 @@ final readonly class GenerationRequest {
 		/** Sealed: it carries the destination (ADR 0004). */
 		public string $correlationId,
 		public ?Interaction $interaction = null,
+		/** Decides which node gets the result; null leaves it to Epistola. */
+		public ?string $routingKey = null,
 	) {
 	}
 
@@ -33,6 +35,9 @@ final readonly class GenerationRequest {
 		];
 		if ($this->interaction !== null) {
 			$body['interactive'] = $this->interaction->toArray();
+		}
+		if ($this->routingKey !== null) {
+			$body['routingKey'] = $this->routingKey;
 		}
 		return $body;
 	}

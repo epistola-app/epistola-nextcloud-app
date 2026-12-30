@@ -83,6 +83,7 @@ final class ContractMockServerTest extends TestCase {
 	public function testAnUnattendedGenerationRequestWithNoDataIsOneTheContractAccepts(): void {
 		$submission = $this->api->generate(new GenerationRequest(
 			CatalogRef::fromString(self::CATALOG), 'besluit', null, [], 'Besluit.pdf', 'nc1.k123456.' . str_repeat('A', 96),
+			routingKey: 'server-1',
 		));
 		$this->assertNotSame('', $submission->requestId);
 	}

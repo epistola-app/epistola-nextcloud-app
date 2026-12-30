@@ -14,9 +14,11 @@ use OCA\Epistola\Context\PostalAddress;
 use OCA\Epistola\Destination\Destination;
 use OCA\Epistola\Destination\DestinationSealer;
 use OCA\Epistola\Destination\SealingKeys;
+use OCA\Epistola\Epistola\ClientIdentity;
 use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\Model\CatalogRef;
 use OCA\Epistola\Epistola\Model\InteractionTrigger;
+use OCA\Epistola\Epistola\Model\Partitions;
 use OCA\Epistola\Generation\DocumentStarter;
 use OCA\Epistola\Generation\GenerationMode;
 use OCA\Epistola\Generation\InvalidDestination;
@@ -30,6 +32,7 @@ use OCA\Epistola\Template\TemplateChoice;
 use OCA\Epistola\Template\TemplateNotOffered;
 use OCA\Epistola\Tests\Support\FakeEpistola;
 use OCA\Epistola\Tests\Support\InMemoryAppConfig;
+use OCA\Epistola\Tests\Support\InMemoryLease;
 use OCP\Accounts\IAccount;
 use OCP\Accounts\IAccountManager;
 use OCP\Accounts\PropertyDoesNotExistException;
@@ -45,6 +48,7 @@ final class DocumentStarterTest extends TestCase {
 	private const CATALOG = 'exchange.epistola.app/epistola/epistola-demo';
 
 	private FakeEpistola $epistola;
+	private InMemoryLease $lease;
 	private DestinationSealer $sealer;
 	private ?Folder $folder;
 	private bool $full = false;
@@ -55,6 +59,7 @@ final class DocumentStarterTest extends TestCase {
 	private array $proven = [];
 
 	protected function setUp(): void {
+		$this->lease = new InMemoryLease(static fn (): int => 1_000_000);
 		[$config] = InMemoryAppConfig::create($this);
 		$random = $this->createStub(ISecureRandom::class);
 		$random->method('generate')->willReturn('k123456');
@@ -113,11 +118,22 @@ final class DocumentStarterTest extends TestCase {
 			$this->proven[] = $proof;
 			return 'proof for ' . $user->getUID();
 		});
+		$identity = $this->createStub(ClientIdentity::class);
+		$identity->method('nodeId')->willReturn('server-1');
 		return new DocumentStarter(
 			$this->connections, $catalogue, $factory, $contacts,
 			new NextcloudContextBuilder($accounts, $time, new DataContractFilter()),
-			$this->sealer, $writer, $urls, $l10n, $time, $proofs,
+			$this->sealer, $writer, $urls, $l10n, $time, $proofs, $this->lease, $identity,
 		);
+	}
+
+	public function testTheResultComesBackToTheServerThatAskedForIt(): void {
+		$this->starter()->start($this->user, $this->command());
+		$this->assertArrayNotHasKey('routingKey', $this->epistola->generated[0]->toArray(), 'one server gets everything anyway');
+
+		$this->lease->seen('default', 'server-1', new Partitions(64, [3, 40], 'murmur3'));
+		$this->starter()->start($this->user, $this->command());
+		$this->assertContains(Partitions::partitionOf($this->epistola->generated[1]->toArray()['routingKey'], 64), [3, 40]);
 	}
 
 	private function command(GenerationMode $mode = GenerationMode::Interactive, int $folderId = 85, ?string $recipient = '3:bob', array $data = []): StartDocument {

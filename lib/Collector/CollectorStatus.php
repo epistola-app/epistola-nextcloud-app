@@ -11,7 +11,6 @@ use OCP\IAppConfig;
 /**
  * What an administrator needs to see that collection works, per connection:
  * when it last ran, last reached Epistola, last delivered, and the last error.
- * Also the [Backlog] of results Epistola will send again.
  *
  * Holds no personal data: an error is a class of failure, not a message that
  * might quote a destination.
@@ -49,20 +48,6 @@ class CollectorStatus {
 
 	public function failed(string $connectionId, string $error): void {
 		$this->update($connectionId, ['lastError' => $error, 'lastErrorAt' => $this->now()]);
-	}
-
-	/**
-	 * The results that failed, and those behind the first of them that were handled
-	 * already. Epistola's cursor cannot pass a result that failed, so everything
-	 * from there on comes again; this says what not to do twice. Sequence numbers
-	 * only, and gone as soon as the cursor has moved on.
-	 */
-	public function backlog(string $connectionId): Backlog {
-		return Backlog::fromArray($this->config->getValueArray(Application::APP_ID, $this->key($connectionId))['backlog'] ?? null);
-	}
-
-	public function keepBacklog(string $connectionId, Backlog $backlog): void {
-		$this->update($connectionId, ['backlog' => $backlog->isEmpty() ? null : $backlog->toArray()]);
 	}
 
 	/**

@@ -34,10 +34,14 @@ class ClientIdentity {
 	}
 
 	/**
-	 * This Nextcloud, whichever of its servers calls: one of them collects at a time
-	 * (ADR 0012), so Epistola never has to move partitions between them.
+	 * This server of this Nextcloud: Epistola divides the results over them (ADR
+	 * 0013). The host name is hashed, as it is nobody else's business.
 	 */
 	public function nodeId(): string {
-		return substr($this->config->getSystemValueString('instanceid', 'nextcloud'), 0, 100);
+		return substr($this->config->getSystemValueString('instanceid', 'nextcloud'), 0, 80) . '-' . substr(hash('sha256', $this->hostName()), 0, 12);
+	}
+
+	protected function hostName(): string {
+		return (string)gethostname();
 	}
 }

@@ -7,7 +7,7 @@ services:
   # PostgreSQL, not SQLite: the collector writes while people use Nextcloud,
   # and SQLite answered that with "database is locked".
   db:
-    image: docker.io/library/postgres:18
+    image: docker.io/library/postgres:19
     environment:
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud

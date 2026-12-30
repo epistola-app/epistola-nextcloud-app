@@ -9,6 +9,7 @@ use OCA\Epistola\Collector\Outcome;
 use OCA\Epistola\Collector\Pause;
 use OCA\Epistola\Collector\ResultCollector;
 use OCA\Epistola\Collector\ResultHandler;
+use OCA\Epistola\Collector\Servers;
 use OCA\Epistola\Collector\TransientFailure;
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\OrganisationDetails;
@@ -79,7 +80,7 @@ final class ResultCollectorTest extends TestCase {
 		$identity->method('nodeId')->willReturn('server-1');
 		[$config] = InMemoryAppConfig::create($this);
 		$this->status = new CollectorStatus($config, $time);
-		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector($factory, $handler, $this->lease, $this->status, $identity, $time, $pause, new NullLogger());
+		$this->build = fn (Pause $pause): ResultCollector => new ResultCollector(new Servers($this->lease, $factory, $identity, $time), $handler, $this->lease, $this->status, $time, $pause, new NullLogger());
 		$this->collector = ($this->build)($pause);
 	}
 

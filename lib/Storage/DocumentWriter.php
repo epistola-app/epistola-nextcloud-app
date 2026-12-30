@@ -61,10 +61,6 @@ class DocumentWriter {
 		return $node instanceof File ? $node : null;
 	}
 
-	public function exists(Folder $folder, string $name): bool {
-		return $folder->nodeExists($name);
-	}
-
 	/**
 	 * Writes the whole document or leaves nothing. Nextcloud keeps what it managed
 	 * to write when a quota or a disk fills up halfway, and calls that a success;
@@ -94,6 +90,22 @@ class DocumentWriter {
 			}
 			throw $e;
 		}
+	}
+
+	/**
+	 * Makes a file that was perhaps written halfway whole.
+	 *
+	 * @param resource $content a seekable stream
+	 */
+	public function complete(File $file, $content): File {
+		$size = fstat($content)['size'] ?? 0;
+		if ($file->getSize() !== $size) {
+			$file->putContent($content);
+			if ($file->getSize() < $size) {
+				throw new \RuntimeException('The storage kept only part of a document');
+			}
+		}
+		return $file;
 	}
 
 	/** The path the user sees, relative to their home folder. */

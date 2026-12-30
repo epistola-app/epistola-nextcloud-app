@@ -40,6 +40,9 @@ final class ResultHandlerTest extends TestCase {
 	private array $written = [];
 	/** @var list<string> */
 	private array $existing = [];
+	private bool $existingIsTagged = true;
+	private int $completed = 0;
+	private ?string $announced = null;
 	/** @var list<string> */
 	private array $notified = [];
 	/** @var list<string> */
@@ -76,7 +79,11 @@ final class ResultHandlerTest extends TestCase {
 		$writer = $this->createStub(DocumentWriter::class);
 		$writer->method('targetFolder')->willReturn($folder);
 		$writer->method('displayPath')->willReturn('/Brieven');
-		$writer->method('exists')->willReturnCallback(fn (Folder $f, string $name): bool => in_array($name, $this->existing, true));
+		$writer->method('find')->willReturnCallback(fn (Folder $f, string $name): ?File => in_array($name, $this->existing, true) ? $this->createStub(File::class) : null);
+		$writer->method('complete')->willReturnCallback(function (File $file): File {
+			$this->completed++;
+			return $file;
+		});
 		$writer->method('write')->willReturnCallback(function (Folder $f, string $name, $content): File {
 			if ($this->writeFailure !== null) {
 				throw $this->writeFailure;
@@ -88,11 +95,13 @@ final class ResultHandlerTest extends TestCase {
 		});
 
 		$tagger = $this->createStub(DocumentTagger::class);
+		$tagger->method('isTagged')->willReturnCallback(fn (): bool => $this->existingIsTagged);
 		$tagger->method('tag')->willReturnCallback(function (File $f, string $catalogKey, string $templateKey): void {
 			$this->tagged[] = "$catalogKey/$templateKey";
 		});
 
 		$notifications = $this->createStub(NotificationSender::class);
+		$notifications->method('outcomeOf')->willReturnCallback(fn (): ?string => $this->announced);
 		foreach (['documentReady', 'documentFailed', 'documentDidNotFit', 'formExpired'] as $method) {
 			$notifications->method($method)->willReturnCallback(function () use ($method): void {
 				if ($this->notificationFailure !== null) {
@@ -231,5 +240,27 @@ final class ResultHandlerTest extends TestCase {
 
 		$this->assertSame(['gone', 'refused', 'a', 'down'], $tried, 'an Epistola that is down is not asked again for each');
 		$this->assertCount(2, $this->logger->records);
+	}
+
+	public function testADeliveryThatWasInterruptedIsFinished(): void {
+		// The file is there, but not the tag, which comes last.
+		$this->existing[] = 'Brief - Bob - 2026-12-16 (000000000005).pdf';
+		$this->existingIsTagged = false;
+		$outcome = $this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
+
+		$this->assertSame(Outcome::Delivered, $outcome);
+		$this->assertSame(1, $this->completed);
+		$this->assertSame([], $this->written, 'no second file');
+		$this->assertSame(['documentReady'], $this->notified);
+		$this->assertCount(1, $this->tagged);
+	}
+
+	public function testAnInterruptedDeliveryThatWasAnnouncedIsNotAnnouncedAgain(): void {
+		$this->existing[] = 'Brief - Bob - 2026-12-16 (000000000005).pdf';
+		$this->existingIsTagged = false;
+		$this->announced = NotificationSender::DOCUMENT_READY;
+		$this->handler()->handle($this->connection, $this->epistola, FakeEpistola::result(5, $this->sealedFor()));
+		$this->assertSame([], $this->notified);
+		$this->assertCount(1, $this->tagged);
 	}
 }

@@ -72,9 +72,11 @@ class ResultHandler {
 
 		$folder = $this->writer->targetFolder($user, $folderId);
 		$name = FilenameBuilder::forResult($result->filename, $result->requestId, $result->templateKey);
-		if ($this->writer->exists($folder, $name)) {
+		$existing = $this->writer->find($folder, $name);
+		if ($existing !== null && $this->tagger->isTagged($existing)) {
 			return Outcome::AlreadyDelivered;
 		}
+		// There without its tag: a process that died left it, perhaps not whole.
 
 		try {
 			$content = $api->download($result->documentId);
@@ -90,7 +92,7 @@ class ResultHandler {
 		}
 
 		try {
-			$file = $this->writer->write($folder, $name, $content);
+			$file = $existing !== null ? $this->writer->complete($existing, $content) : $this->writer->write($folder, $name, $content);
 		} catch (NotEnoughSpaceException) {
 			// Retrying would block every result behind this one until someone
 			// frees space. The user is told instead.
@@ -106,15 +108,18 @@ class ResultHandler {
 		}
 
 		try {
+			if ($existing === null || $this->notifications->outcomeOf($user, $result->requestId) === null) {
+				$this->notifications->documentReady($user, $file, $this->writer->displayPath($user, $folder), $result->requestId);
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not announce a delivered document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
+		}
+		// Last, because it says that all of the above was done.
+		try {
 			$this->tagger->tag($file, $result->catalog->catalogKey, $result->templateKey);
 		} catch (\Throwable $e) {
 			// The document is delivered; a missing tag is not worth a second copy.
 			$this->logger->warning('Could not tag a generated document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
-		}
-		try {
-			$this->notifications->documentReady($user, $file, $this->writer->displayPath($user, $folder), $result->requestId);
-		} catch (\Throwable $e) {
-			$this->logger->warning('Could not announce a delivered document', ['requestId' => $result->requestId, 'error' => Failure::describe($e)]);
 		}
 
 		return Outcome::Delivered;

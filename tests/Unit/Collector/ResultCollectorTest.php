@@ -102,36 +102,60 @@ final class ResultCollectorTest extends TestCase {
 		$this->assertSame(1, $this->epistola->cursor);
 	}
 
-	public function testAFailingResultStopsTheAcknowledgementBeforeIt(): void {
-		$this->feed(1, 2, 3);
+	public function testAFailingResultHoldsUpItsOwnAcknowledgementAndNobodyElsesDocument(): void {
+		$this->feed(1, 2, 3, 4);
 		$this->script[2] = [new TransientFailure('storage down')];
 		$report = $this->collector->run([$this->connection], 0);
 
-		$this->assertSame([1, 2], $this->handled);
+		$this->assertSame([1, 2, 3, 4], $this->handled);
 		$this->assertSame(1, $this->epistola->cursor);
 		$this->assertArrayHasKey('default', $report->errors);
+		$this->assertSame(['document-1'], $this->deletions[0]['ids'], 'the other copies stay until they are acknowledged');
+
+		$this->now += 10;
+		$this->feed(5);
+		$this->collector->run([$this->connection], 0);
+		$this->assertSame([1, 2, 3, 4, 5], $this->handled, 'nothing twice, and the failed one rests');
+
+		$this->now += 30;
+		$this->collector->run([$this->connection], 0);
+		$this->assertSame([1, 2, 3, 4, 5, 2], $this->handled);
+		$this->assertSame(5, $this->epistola->cursor);
+		$this->assertSame(['document-2', 'document-3', 'document-4', 'document-5'], $this->deletions[1]['ids']);
+		$this->assertTrue($this->status->backlog('default')->isEmpty());
 	}
 
-	public function testTheFailingResultIsTriedAgainOnTheNextRun(): void {
+	public function testAResultThatKeepsFailingIsGivenUpInTheEnd(): void {
 		$this->feed(1, 2);
-		$this->script[2] = [new TransientFailure('storage down'), Outcome::Delivered];
-		$this->collector->run([$this->connection], 0);
-		$this->collector->run([$this->connection], 0);
-
-		$this->assertSame([1, 2, 2], $this->handled);
-		$this->assertSame(2, $this->epistola->cursor);
-		$this->assertNull($this->status->get('default')['failing']);
-	}
-
-	public function testAResultThatKeepsFailingIsGivenUpSoTheRestAreDelivered(): void {
-		$this->feed(1, 2);
-		$this->script[1] = array_fill(0, ResultCollector::MAX_ATTEMPTS, new TransientFailure('corrupt'));
-		for ($run = 0; $run < ResultCollector::MAX_ATTEMPTS; $run++) {
+		$this->script[1] = array_fill(0, 500, new TransientFailure('corrupt'));
+		$start = $this->now;
+		while ($this->epistola->cursor === 0 && $this->now - $start < 5 * 60 * 60) {
 			$this->collector->run([$this->connection], 0);
-			$this->now += 5 * 60;
+			$this->now += 60;
 		}
 		$this->assertSame(2, $this->epistola->cursor);
-		$this->assertSame(array_merge(array_fill(0, ResultCollector::MAX_ATTEMPTS, 1), [2]), $this->handled);
+		$this->assertEqualsWithDelta(ResultCollector::GIVE_UP_SECONDS, $this->now - $start, 6 * 60);
+		$this->assertSame(1, count(array_keys($this->handled, 2)), 'the one behind it was not held up');
+	}
+
+	public function testManyFailuresInARowEndTheTurn(): void {
+		$this->feed(...range(1, 20));
+		foreach (range(1, 20) as $sequence) {
+			$this->script[$sequence] = [new TransientFailure('Epistola does not serve documents')];
+		}
+		$this->collector->turn($this->connection);
+		$this->assertCount(ResultCollector::MAX_FAILURES_IN_A_ROW, $this->handled);
+		$this->now += ResultCollector::PAUSE_AFTER_FAILURE_SECONDS - 1;
+		$this->assertArrayHasKey('default', $this->collector->turn($this->connection)->skipped);
+	}
+
+	public function testMoreThanABatchPassesAFailingResult(): void {
+		$count = 3 * ResultCollector::BATCH_SIZE;
+		$this->feed(...range(1, $count));
+		$this->script[1] = [new TransientFailure('locked')];
+		$this->collector->run([$this->connection], 0);
+		$this->assertSame(range(1, $count), $this->handled);
+		$this->assertSame(0, $this->epistola->cursor);
 	}
 
 	public function testAFullBatchIsFollowedAtOnceByTheNext(): void {
@@ -181,14 +205,11 @@ final class ResultCollectorTest extends TestCase {
 		$this->assertSame([], $this->epistola->acknowledgements, 'Epistola is not asked');
 	}
 
-	public function testAnUnexpectedErrorIsAlsoGivenUpSoItNeverBlocksTheRest(): void {
+	public function testAnUnexpectedErrorDoesNotStopTheRestEither(): void {
 		$this->feed(1, 2);
-		$this->script[1] = array_fill(0, ResultCollector::MAX_ATTEMPTS, new \TypeError('a bug in a storage app'));
-		for ($run = 0; $run < ResultCollector::MAX_ATTEMPTS; $run++) {
-			$this->collector->run([$this->connection], 0);
-			$this->now += 5 * 60;
-		}
-		$this->assertSame(2, $this->epistola->cursor);
+		$this->script[1] = [new \TypeError('a bug in a storage app')];
+		$this->collector->run([$this->connection], 0);
+		$this->assertSame([1, 2], $this->handled);
 	}
 
 	public function testAnAcknowledgementIsSentOnce(): void {
@@ -230,7 +251,7 @@ final class ResultCollectorTest extends TestCase {
 		$this->assertLessThanOrEqual(20, count($this->handled), 'and not tried every two seconds');
 
 		$this->script[1] = [];
-		$this->now += ResultCollector::PAUSE_AFTER_FAILURE_SECONDS;
+		$this->now += 60;
 		$this->assertSame(1, $this->collector->turn($this->connection)->total('default', Outcome::Delivered));
 	}
 

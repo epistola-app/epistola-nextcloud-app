@@ -22,16 +22,22 @@ use Psr\Log\LoggerInterface;
  * listening, waiting a little longer each time nothing comes, up to a limit.
  *
  * A result is acknowledged once it is handled, whatever became of it, and not
- * before. A result that fails, for whatever reason, stops the connection's
- * batch, so nothing after it is acknowledged past it; after [MAX_ATTEMPTS], and no
- * sooner than [GIVE_UP_SECONDS] after the first, it is given up so it does not
- * block the rest for ever.
+ * before. One that fails is tried again later, and does not hold up the documents
+ * behind it: those are delivered, but not acknowledged, because Epistola's cursor
+ * would pass the one that failed (see [Backlog]). After [MAX_ATTEMPTS], and no
+ * sooner than [GIVE_UP_SECONDS] after the first, it is given up.
  */
 class ResultCollector {
 	public const BATCH_SIZE = 50;
 	public const MAX_ATTEMPTS = 5;
-	/** Pages try again within seconds of each other; an outage may last longer than that. */
-	public const GIVE_UP_SECONDS = 20 * 60;
+	/**
+	 * Longer than Nextcloud keeps the lock of a process that was killed while it
+	 * wrote a file, which is an hour.
+	 */
+	public const GIVE_UP_SECONDS = 2 * 60 * 60;
+	/** So many different ones in a row are no longer about one document. */
+	public const MAX_FAILURES_IN_A_ROW = 3;
+	private const MAX_BACKLOG = 1000;
 	/** How long a page's turn starts new results for, so nobody's page hangs on other people's. */
 	public const TURN_SECONDS = 10;
 	/** The least time between two turns, and after one that failed. */
@@ -131,8 +137,25 @@ class ResultCollector {
 	 * @return ?int how many results were handled, or null to stop this connection
 	 */
 	private function drain(array &$state, int $deadline, CollectorReport $report): ?int {
+		$backlog = $this->status->backlog($state['connection']->id);
+		$before = $backlog->toArray();
+		try {
+			return $this->drainWith($backlog, $state, $deadline, $report);
+		} finally {
+			// Once, not per result: a write makes every request read its settings anew.
+			// A process that dies before it does no harm: a file that is there already
+			// is recognised.
+			if ($backlog->toArray() !== $before) {
+				$this->status->keepBacklog($state['connection']->id, $backlog);
+			}
+		}
+	}
+
+	/** @param array{connection: Connection, api: EpistolaApi, ack: ?int, sent: ?int, delete: list<string>} $state */
+	private function drainWith(Backlog $backlog, array &$state, int $deadline, CollectorReport $report): ?int {
 		$connection = $state['connection'];
 		$handled = 0;
+		$failures = 0;
 		do {
 			if (!$this->lease->renew($connection->id)) {
 				return null;
@@ -141,7 +164,7 @@ class ResultCollector {
 				// Acknowledged once, not on every call: Epistola applies it to all the
 				// partitions this node has at that moment, which may by then include
 				// some of a node that stopped, with results nobody has handled yet.
-				$batch = $state['api']->collect($state['ack'] !== $state['sent'] ? $state['ack'] : null, self::BATCH_SIZE);
+				$batch = $state['api']->collect($state['ack'] !== $state['sent'] ? $state['ack'] : null, self::BATCH_SIZE + $backlog->size());
 			} catch (EpistolaException|EpistolaUnavailable $e) {
 				$this->unreachable($connection, $e, $report);
 				return null;
@@ -149,38 +172,63 @@ class ResultCollector {
 			$state['sent'] = $state['ack'];
 			$this->status->contacted($connection->id);
 
+			// Once one result fails, those behind it are handled but not acknowledged.
+			$held = false;
+			$new = 0;
 			// A sequence below the last one is no repeat: it comes with a partition
 			// taken over from another node, and still has to be delivered.
 			foreach ($batch->results as $result) {
-				if ($this->time->getTime() >= $deadline) {
-					// The rest was not acknowledged, and comes again.
-					return $handled;
-				}
-				if (!$this->lease->renew($connection->id)) {
-					return null;
-				}
-				try {
-					$outcome = $this->handler->handle($connection, $state['api'], $result);
-				} catch (\Throwable $e) {
-					['attempts' => $attempts, 'since' => $since] = $this->status->failedAttempt($connection->id, $result->sequence);
-					$this->logger->warning('Could not deliver a generated document; it will be tried again', ['connection' => $connection->id, 'requestId' => $result->requestId, 'attempt' => $attempts, 'error' => Failure::describe($e)]);
-					if ($attempts < self::MAX_ATTEMPTS || $this->time->getTime() - $since < self::GIVE_UP_SECONDS) {
-						$this->status->failed($connection->id, 'A document could not be delivered and will be tried again.');
-						$report->errors[$connection->id] = 'A document could not be delivered and will be tried again.';
+				$deletable = $backlog->wasHandled($result->sequence);
+				if ($deletable === null) {
+					if ($backlog->isResting($result->sequence, $this->time->getTime())) {
+						$held = true;
+						continue;
+					}
+					if ($this->time->getTime() >= $deadline) {
+						// The rest was not acknowledged, and comes again.
+						return $handled;
+					}
+					if (!$this->lease->renew($connection->id)) {
 						return null;
 					}
-					$outcome = $this->handler->giveUp($connection, $result);
+					try {
+						$outcome = $this->handler->handle($connection, $state['api'], $result);
+						$failures = 0;
+					} catch (\Throwable $e) {
+						$enough = $backlog->failed($result->sequence, $this->time->getTime(), self::MAX_ATTEMPTS, self::GIVE_UP_SECONDS);
+						$this->logger->warning('Could not deliver a generated document; it will be tried again', ['connection' => $connection->id, 'requestId' => $result->requestId, 'attempt' => $backlog->attempts($result->sequence), 'error' => Failure::describe($e)]);
+						if (!$enough) {
+							$this->status->failed($connection->id, 'A document could not be delivered and will be tried again.');
+							$report->errors[$connection->id] = 'A document could not be delivered and will be tried again.';
+							$held = true;
+							if (++$failures >= self::MAX_FAILURES_IN_A_ROW || $backlog->size() >= self::MAX_BACKLOG) {
+								// Not one document but Epistola or the storage of all.
+								return null;
+							}
+							continue;
+						}
+						$outcome = $this->handler->giveUp($connection, $result);
+					}
+					$report->count($connection->id, $outcome);
+					if ($outcome === Outcome::Delivered) {
+						$this->status->delivered($connection->id);
+					}
+					$deletable = $outcome === Outcome::Delivered || $outcome === Outcome::AlreadyDelivered;
+					$handled++;
+					$new++;
+				}
+				if ($held) {
+					$backlog->handledAhead($result->sequence, $deletable);
+					continue;
 				}
 				$state['ack'] = $result->sequence;
-				$this->status->passed($connection->id, $result->sequence);
-				$report->count($connection->id, $outcome);
-				if ($connection->deleteAfterDownload && $result->documentId !== null && ($outcome === Outcome::Delivered || $outcome === Outcome::AlreadyDelivered)) {
+				$backlog->forget($result->sequence);
+				if ($connection->deleteAfterDownload && $deletable && $result->documentId !== null) {
 					$state['delete'][] = $result->documentId;
 				}
-				if ($outcome === Outcome::Delivered) {
-					$this->status->delivered($connection->id);
-				}
-				$handled++;
+			}
+			if ($held && ($new === 0 || $backlog->size() >= self::MAX_BACKLOG)) {
+				return $handled;
 			}
 		} while ($batch->hasMore && $this->time->getTime() < $deadline);
 		return $handled;

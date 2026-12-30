@@ -62,14 +62,25 @@ wait on start it.** No status request is made per document.
    the same lease, and is not needed for speed.
 10. **Pages slow down**, from every two seconds to every ten after about a minute, so
     a hundred of them ask Nextcloud fifty times per second at first and ten later.
-11. **Trying often is not giving up soon.** A result that fails is given up after
-    five attempts, as before, but no sooner than twenty minutes after the first, and
-    pages wait thirty seconds after a failure. Otherwise a restart of Epistola would
-    lose a document within ten seconds.
+11. **One document that fails holds up nobody else's.** The results behind it are
+    delivered, but not acknowledged, because Epistola's cursor would pass the one
+    that failed. It is tried again after thirty seconds and then every minute, and
+    given up after two hours: longer than the hour for which Nextcloud keeps the lock
+    of a process killed while it wrote a file. Three failures in a row end the turn,
+    as they are no longer about one document.
+
+    Until the cursor moves on, Epistola sends those results again. So the app keeps
+    which sequence numbers failed and which behind them are handled, in its settings,
+    at most a thousand, and nothing when nothing fails. That is the state of a cursor,
+    not of jobs: no document, user or folder is in it, and losing it only costs a look
+    at files that are there already.
 12. **A busy database is tried again, and no transaction is left open.** Nextcloud's
     tagging does not roll back when a statement in it fails. Without this, one such
     failure made the release of the lease fail as well, and everyone waited two
     minutes for it to run out.
+13. **The tag comes last.** A file that is there without its tag was left by a process
+    that died. Its delivery is finished: the content completed where needed, the
+    person told if they were not yet, and the tag set.
 
 ## Consequences
 
@@ -137,6 +148,23 @@ Against a real Epistola, the released Suite 2.2.2 with its demo catalog, on
   names carried the first eight characters of the request id, which are its clock: a
   second document of the same name within about a minute was taken for the first, not
   saved, and deleted from Epistola. Both are fixed.
+
+A second round the same day, with the same Suite and a Nextcloud on MariaDB with two
+web servers:
+
+- All ten templates of the demo catalog, a recipient from the contacts, and the whole
+  flow in Firefox, WebKit and Chromium.
+- A shared folder, a team folder and external storage; a folder renamed, deleted or
+  no longer shared while waiting; a full quota; a cancelled form; a document that
+  failed in Epistola; a disabled account.
+- A hundred people at once over both servers: told after 16 seconds at most.
+- Epistola restarted while ten people waited: all told after about 35 seconds.
+- A collector killed while it wrote a file. That stopped everyone: Nextcloud keeps
+  the lock on such a file for an hour, and results were handled strictly in order.
+  Points 11 and 13 come from it. With them, the 83 others in that queue were
+  delivered at once, and the locked one when its lock was gone (its expiry was set
+  back for the test). In a new run, killed after 14 of 100, all were told after 162
+  seconds at most, 120 of them the lease running out.
 
 Still to prove: a production Nextcloud, with its size and its other apps.
 

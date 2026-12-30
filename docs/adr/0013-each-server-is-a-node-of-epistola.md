@@ -62,6 +62,9 @@ share.** They still have one Epistola application (ADR 0005).
 - Point 4 relies on Epistola giving a node that stays no other's partitions while
   all others stay. That is what consistent hashing does, and how Suite 2.2.2
   behaves. When epistola-suite#1610 is fixed, point 4 can go.
+- Points 3 to 5 are in one class, `Servers`, with their time limits. All of these
+  follow from the minute after which Epistola gives a silent node's share away. If
+  that setting changes in Epistola, `SILENCE_SECONDS` has to follow.
 - The servers' clocks must agree to within about ten seconds.
 - This replaces point 8 of ADR 0012, and "one check at a time" there now holds per
   server.
@@ -76,6 +79,9 @@ share.** They still have one Epistola application (ADR 0005).
   busy with other work. A hundred people at once over both: all told within 19.2
   seconds while the servers did not know their shares yet, and within 10.2 seconds in
   the next run, when they did. All 200 files were whole, tagged and announced once.
+  Repeated after the code was split into classes: 13.2 and then 17.1 seconds. One node
+  for both servers took 16 (ADR 0012). So at this size, on this computer, no gain in
+  speed is shown.
 - The collector on one server killed after 13 of 100: all told, the last after 137
   seconds, 120 of them its lease running out.
 - A server switched off just after ten people submitted their form there: the other

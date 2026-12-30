@@ -9,6 +9,7 @@ use OCA\Epistola\Collector\Outcome;
 use OCA\Epistola\Collector\Pause;
 use OCA\Epistola\Collector\ResultCollector;
 use OCA\Epistola\Collector\ResultHandler;
+use OCA\Epistola\Collector\Servers;
 use OCA\Epistola\Collector\TransientFailure;
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\OrganisationDetails;
@@ -76,7 +77,7 @@ final class SeveralServersTest extends TestCase {
 		$time = $this->createStub(ITimeFactory::class);
 		$time->method('getTime')->willReturnCallback(fn (): int => $this->now);
 		[$config] = InMemoryAppConfig::create($this);
-		return new ResultCollector($factory, $handler, $lease, new CollectorStatus($config, $time), $identity, $time, $this->createStub(Pause::class), new NullLogger());
+		return new ResultCollector(new Servers($lease, $factory, $identity, $time), $handler, $lease, new CollectorStatus($config, $time), $time, $this->createStub(Pause::class), new NullLogger());
 	}
 
 	private function turn(string $server): void {
@@ -134,7 +135,7 @@ final class SeveralServersTest extends TestCase {
 			$this->now += 2;
 			$this->turn('a');
 		}
-		$this->assertLessThanOrEqual(ResultCollector::QUIET_SECONDS + 2, $this->now - $since);
+		$this->assertLessThanOrEqual(Servers::QUIET_SECONDS + 2, $this->now - $since);
 	}
 
 	public function testASlowDocumentLosesNoResultOfAQuietServer(): void {

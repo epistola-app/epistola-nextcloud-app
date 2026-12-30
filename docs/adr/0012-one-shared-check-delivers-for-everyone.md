@@ -124,7 +124,21 @@ and a hundred pages waited as the return page does:
   status request; the same page in another browser cost one; another user was told
   the document does not exist; a failed document was told as such.
 
-Still to prove: the whole flow against a released Epistola Suite.
+Against a real Epistola, the released Suite 2.2.2 with its demo catalog, on
+2026-12-30 (SQLite, on a computer busy with other work):
+
+- One person filling in the form in a browser had the letter 2 to 6 seconds after
+  submitting. That Suite looks for new work every five seconds.
+- A hundred people submitting their form within a second had theirs after 11.8
+  seconds at most, each once, complete, tagged and created by themselves.
+- A letter whose page was closed was delivered by the background job.
+- It showed two faults the stand-in had hidden. Suite 2.2.2 implements contract 2.1,
+  without the address for a data contract, so no document could be started. And file
+  names carried the first eight characters of the request id, which are its clock: a
+  second document of the same name within about a minute was taken for the first, not
+  saved, and deleted from Epistola. Both are fixed.
+
+Still to prove: a production Nextcloud, with its size and its other apps.
 
 ## Considered and not chosen
 

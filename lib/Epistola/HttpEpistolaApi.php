@@ -78,10 +78,21 @@ final class HttpEpistolaApi implements EpistolaApi {
 	}
 
 	public function dataContract(CatalogRef $catalog, string $release, string $templateKey): array {
-		$path = $this->catalogPath($catalog) . '/releases/' . rawurlencode($release) . '/templates/' . rawurlencode($templateKey) . '/data-contract';
-		$schema = $this->json($this->send('GET', $path, ['headers' => ['Accept' => 'application/schema+json, ' . self::PROBLEM]]));
+		$path = $this->catalogPath($catalog) . '/releases/' . rawurlencode($release) . '/templates/' . rawurlencode($templateKey);
+		try {
+			$schema = $this->json($this->send('GET', $path . '/data-contract', ['headers' => ['Accept' => 'application/schema+json, ' . self::PROBLEM]]));
+		} catch (EpistolaException $e) {
+			if ($e->status !== 404) {
+				throw $e;
+			}
+			// New in contract 2.2, and Suite 2.2.2 still implements 2.1. There the
+			// template itself has the schema, with references to shared types left in;
+			// a field behind one is not prefilled. A template that does not exist
+			// answers 404 here as well.
+			$schema = $this->json($this->send('GET', $path))['dataModel'] ?? [];
+		}
 		/** @var array<string, mixed> $schema */
-		return $schema;
+		return is_array($schema) ? $schema : [];
 	}
 
 	public function generate(#[\SensitiveParameter] GenerationRequest $request): Submission {

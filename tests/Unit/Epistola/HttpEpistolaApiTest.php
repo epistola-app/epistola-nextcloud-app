@@ -109,4 +109,36 @@ final class HttpEpistolaApiTest extends TestCase {
 		}
 		return is_array($value) ? array_map(self::encode(...), $value) : $value;
 	}
+
+	/** @param array<string, IResponse> $answers by the end of the address; anything else does not exist */
+	private function dataContractFrom(array $answers): array {
+		$client = $this->createStub(IClient::class);
+		$client->method('get')->willReturnCallback(function (string $uri) use ($answers): IResponse {
+			foreach ($answers as $end => $answer) {
+				if (str_ends_with($uri, $end)) {
+					return $answer;
+				}
+			}
+			return $this->response(404, '{"title":"Not Found","status":404}');
+		});
+		$api = new HttpEpistolaApi($client, new Connection('default', 'x', 'https://epistola.example/api', 'acme', self::KEY, null, new OrganisationDetails()), $this->createStub(ClientIdentity::class));
+		return $api->dataContract(CatalogRef::fromString('r/n/c'), '1.0.0', 'letter');
+	}
+
+	public function testTheDataContractIsReadFromTheTemplateWhereEpistolaHasNoAddressForIt(): void {
+		$template = $this->response(200, '{"key":"letter","dataModel":{"type":"object"}}');
+		$this->assertSame(['type' => 'object'], $this->dataContractFrom(['/releases/1.0.0/templates/letter' => $template]));
+		$this->assertSame([], $this->dataContractFrom(['/templates/letter' => $this->response(200, '{"key":"letter","dataModel":null}')]));
+		$this->assertSame(['title' => 'bundled'], $this->dataContractFrom(['/letter/data-contract' => $this->response(200, '{"title":"bundled"}'), '/templates/letter' => $template]));
+	}
+
+	public function testATemplateThatDoesNotExistIsStillAnError(): void {
+		$this->expectException(EpistolaException::class);
+		$this->dataContractFrom([]);
+	}
+
+	public function testARefusalToReadTheDataContractIsNotTakenForAMissingAddress(): void {
+		$this->expectException(EpistolaException::class);
+		$this->dataContractFrom(['/data-contract' => $this->response(403, '{"title":"Forbidden","status":403}'), '/templates/letter' => $this->response(200, '{"dataModel":{}}')]);
+	}
 }

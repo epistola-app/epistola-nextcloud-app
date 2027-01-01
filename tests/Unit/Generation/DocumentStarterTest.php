@@ -132,11 +132,11 @@ final class DocumentStarterTest extends TestCase {
 
 	public function testTheResultComesBackToTheServerThatAskedForIt(): void {
 		$this->starter()->start($this->user, $this->command());
-		$this->assertArrayNotHasKey('routingKey', $this->epistola->generated[0]->toArray(), 'one server gets everything anyway');
+		$this->assertNull($this->epistola->generated[0]->routingKey, 'one server gets everything anyway');
 
 		$this->lease->seen('default', 'server-1', new Partitions(64, [3, 40], 'murmur3'));
 		$this->starter()->start($this->user, $this->command());
-		$this->assertContains(Partitions::partitionOf($this->epistola->generated[1]->toArray()['routingKey'], 64), [3, 40]);
+		$this->assertContains(Partitions::partitionOf($this->epistola->generated[1]->routingKey, 64), [3, 40]);
 	}
 
 	private function command(GenerationMode $mode = GenerationMode::Interactive, int $folderId = 85, ?string $recipient = '3:bob', array $data = []): StartDocument {

@@ -17,14 +17,4 @@ final readonly class Interaction {
 		public ?string $locale = null,
 	) {
 	}
-
-	/** @return array<string, mixed> */
-	public function toArray(): array {
-		return array_filter([
-			'trigger' => $this->trigger->value,
-			'returnUrl' => $this->returnUrl,
-			'title' => $this->title,
-			'locale' => $this->locale,
-		], static fn (mixed $value): bool => $value !== null);
-	}
 }

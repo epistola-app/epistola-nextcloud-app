@@ -20,6 +20,8 @@ cd "$(dirname "$0")/.."
 
 occ() { docker compose exec -T -u www-data nextcloud php occ "$@"; }
 
+scripts/contract_client.py
+
 echo "Building the front end"
 pnpm install --frozen-lockfile >/dev/null
 pnpm build >/dev/null

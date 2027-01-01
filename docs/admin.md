@@ -6,8 +6,9 @@ templates. What the app does and why is in the [README](../README.md) and the
 
 ## Requirements
 
-- Nextcloud 35, with PHP 8.3 or later and the `sodium` extension (bundled with
-  PHP since 7.2; Nextcloud itself needs it).
+- Nextcloud 35 on PHP 8.5, with the `sodium` extension (bundled with PHP; Nextcloud
+  itself needs it). Nextcloud 35 also runs on PHP 8.3 and 8.4, but this app does not
+  (ADR 0014), and Nextcloud 35 does not run on PHP 8.6.
 - An Epistola tenant, and an application in it for this Nextcloud.
 - Recommended: Nextcloud's background jobs set to Cron.
 

@@ -124,6 +124,7 @@ listening in a container, which shows its output.
     lib/                   the PHP app: Connection, Epistola (client), Destination
                            (sealing), Context (prefill), Template, Generation,
                            Collector, Storage, Notification, Controller, Command
+    lib/Vendor/            Epistola's PHP client, fetched by scripts/contract_client.py
     src/                   the Vue pages: start, return, admin, and the Files menu entry
     tests/                 PHPUnit tests; fixtures captured from a running Suite
     local/                 the tools container and the local Nextcloud setup

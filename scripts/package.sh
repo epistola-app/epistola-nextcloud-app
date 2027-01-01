@@ -26,11 +26,14 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 [ -f js/epistola-main.mjs ] || { echo "::error::js/ is not built" >&2; exit 1; }
 
+scripts/contract_client.py
+
 out=build/artifacts
 rm -rf "$out"
 mkdir -p "$out/$app"
 # What the server needs, and what the licence asks to travel with it. Nextcloud
-# autoloads lib/ itself; the app has no runtime Composer dependencies.
+# autoloads lib/ itself, with Epistola's client in lib/Vendor (ADR 0014); the app has
+# no runtime Composer dependencies.
 cp -R appinfo lib templates img LICENSE LICENSES README.md "$out/$app/"
 python3 scripts/changelog.py packaged "$version" > "$out/$app/CHANGELOG.md"
 mkdir -p "$out/$app/js"
@@ -49,7 +52,7 @@ COPYFILE_DISABLE=1 tar --no-xattrs -czf "$out/$app.tar.gz" -C "$out" "$app"
 # What must, and must never, be in it. Listed with Python, because macOS tar -t
 # hides the AppleDouble entries it would itself have written.
 listing="$(python3 -I -c 'import sys, tarfile; print("\n".join(tarfile.open(sys.argv[1]).getnames()))' "$out/$app.tar.gz")"
-required=("$app/appinfo/info.xml" "$app/lib/AppInfo/Application.php" "$app/js/epistola-main.mjs" "$app/js/epistola-files.mjs" "$app/LICENSE")
+required=("$app/appinfo/info.xml" "$app/lib/AppInfo/Application.php" "$app/lib/Vendor/Epistola/Client/EpistolaClient.php" "$app/lib/Vendor/Epistola/Client/LICENSE" "$app/js/epistola-main.mjs" "$app/js/epistola-files.mjs" "$app/LICENSE")
 [ -n "$signed" ] && required+=("$app/appinfo/signature.json")
 for file in "${required[@]}"; do
   grep -qx "$file" <<<"$listing" || { echo "::error::$file is missing from the package" >&2; exit 1; }

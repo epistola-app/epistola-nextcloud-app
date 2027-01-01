@@ -6,27 +6,29 @@ namespace OCA\Epistola\Tests\Integration;
 
 use OCA\Epistola\Connection\Connection;
 use OCA\Epistola\Connection\OrganisationDetails;
+use OCA\Epistola\Epistola\ClientEpistolaApi;
 use OCA\Epistola\Epistola\ClientIdentity;
 use OCA\Epistola\Epistola\EpistolaApi;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\EpistolaUnavailable;
-use OCA\Epistola\Epistola\HttpEpistolaApi;
 use OCA\Epistola\Epistola\Model\CatalogRef;
 use OCA\Epistola\Epistola\Model\GenerationRequest;
 use OCA\Epistola\Epistola\Model\Interaction;
 use OCA\Epistola\Epistola\Model\InteractionTrigger;
+use OCA\Epistola\Epistola\NextcloudTransport;
 use OCA\Epistola\Tests\Support\StreamHttpClient;
+use OCA\Epistola\Vendor\Epistola\Client\Identity\ClientIdentity as Identity;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The client against the contract's own mock server (Prism), which answers from
+ * The app's use of Epistola against the contract's own mock server (Prism), which answers from
  * the specification and refuses a request that does not conform to it. What this
  * proves is that every request the app sends is one the contract accepts, and
  * that the contract's examples parse.
  *
- * Run with `mise run test:contract`, which starts the mock server of the contract
- * version ClientIdentity::CONTRACT_VERSION names. Skipped without it.
+ * Run with `mise run test:contract`, which starts the mock servers of the
+ * contract versions it has to work with. Skipped without it.
  */
 #[Group('contract')]
 final class ContractMockServerTest extends TestCase {
@@ -40,10 +42,9 @@ final class ContractMockServerTest extends TestCase {
 			$this->markTestSkipped('EPISTOLA_MOCK_URL is not set; run mise run test:contract');
 		}
 		$identity = $this->createStub(ClientIdentity::class);
-		$identity->method('userAgent')->willReturn('epistola-contract/' . ClientIdentity::CONTRACT_VERSION . ' epistola-nextcloud/0.1.0 nextcloud/35.0.4');
-		$identity->method('nodeId')->willReturn('contract-test-host');
-		$this->api = new HttpEpistolaApi(
-			StreamHttpClient::create($this),
+		$identity->method('forNode')->willReturn(new Identity('contract-test-host', ['epistola-nextcloud' => '0.1.0', 'nextcloud' => '35.0.4']));
+		$this->api = new ClientEpistolaApi(
+			new NextcloudTransport(StreamHttpClient::create($this)),
 			new Connection('default', 'Mock', $url, 'acme', 'epk_mock_key', null, new OrganisationDetails()),
 			$identity,
 		);

@@ -15,7 +15,7 @@ use OCA\Epistola\Epistola\Model\Submission;
 use OCA\Epistola\Epistola\Model\Template;
 
 /**
- * The operations of the Epistola API this app uses, for one connection (ADR 0006).
+ * The operations of the Epistola API this app uses, for one connection (ADR 0014).
  *
  * Every method throws [EpistolaException] when Epistola answers with a problem,
  * and [EpistolaUnavailable] when it cannot be reached at all.

@@ -77,6 +77,7 @@ final class AdminController extends Controller {
 			$environments = $api->listEnvironments();
 		} catch (EpistolaException $e) {
 			$message = match ($e->status) {
+				301, 302, 303, 307, 308 => $this->l->t('This URL redirects to another address. Enter the address it redirects to, such as the one with https.'),
 				401 => $this->l->t('Epistola did not accept the API key.'),
 				403 => $this->l->t('The API key may not read catalogs or templates. Give its application the CATALOG_VIEW, TEMPLATE_VIEW, DOCUMENT_GENERATE and DOCUMENT_VIEW permissions.'),
 				404 => $this->l->t('Epistola does not know this tenant, or the URL does not point at its API.'),

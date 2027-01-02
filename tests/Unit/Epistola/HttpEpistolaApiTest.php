@@ -82,23 +82,20 @@ final class HttpEpistolaApiTest extends TestCase {
 		$this->assertNull($this->api($this->response(200, '{"status":"up","timestamp":"2026-04-21T10:30:00Z"}'))->formEmbedOrigins());
 	}
 
-	/** Epistola gives partitions to a node that pings, which may lose results (ADR 0013). */
-	public function testAPingDoesNotNameThisNode(): void {
+	public function testAPingIsForNoTenantAndNamesThisServer(): void {
 		$sent = [];
 		$client = $this->createStub(IClient::class);
 		$client->method('post')->willReturnCallback(function (string $uri, array $options) use (&$sent): IResponse {
 			$sent[$uri] = $options['headers'];
-			return $this->response(200, '{"status":"up","_meta":true}');
+			return $this->response(200, '{"status":"up"}');
 		});
 		$identity = $this->createStub(ClientIdentity::class);
 		$identity->method('nodeId')->willReturn('server-1');
-		$api = new HttpEpistolaApi($client, new Connection('default', 'x', 'https://epistola.example/api', 'acme', self::KEY, null, new OrganisationDetails()), $identity);
-		$api->formEmbedOrigins();
-		$api->collect(null, 1);
+		(new HttpEpistolaApi($client, new Connection('default', 'x', 'https://epistola.example/api', 'acme', self::KEY, null, new OrganisationDetails()), $identity))->formEmbedOrigins();
 
-		$this->assertArrayNotHasKey('X-EP-Node-Id', $sent['https://epistola.example/api/ping']);
+		$this->assertSame(['https://epistola.example/api/ping'], array_keys($sent));
+		$this->assertSame('server-1', $sent['https://epistola.example/api/ping']['X-EP-Node-Id']);
 		$this->assertSame('ApiKey ' . self::KEY, $sent['https://epistola.example/api/ping']['Authorization']);
-		$this->assertSame('server-1', $sent['https://epistola.example/api/tenants/acme/generation/collect']['X-EP-Node-Id']);
 	}
 
 	public function testARefusalOfALocalAddressIsRecognised(): void {

@@ -47,6 +47,9 @@ final class FakeEpistola implements EpistolaApi {
 	/** @var array<string, list<Template>> catalog ref => its templates */
 	public array $templates = [];
 	public int $catalogListings = 0;
+	/** @var list<string>|null */
+	public ?array $formEmbedOrigins = null;
+	public int $pings = 0;
 	/** @var array<string, list<JobItem>> */
 	public array $jobItems = [];
 	/** @var array<string, JobStatus> */
@@ -125,5 +128,13 @@ final class FakeEpistola implements EpistolaApi {
 
 	public function delete(string $documentId): void {
 		$this->deleted[] = $documentId;
+	}
+
+	public function formEmbedOrigins(): ?array {
+		$this->pings++;
+		if ($this->unavailable) {
+			throw new EpistolaUnavailable('Connection refused');
+		}
+		return $this->formEmbedOrigins;
 	}
 }

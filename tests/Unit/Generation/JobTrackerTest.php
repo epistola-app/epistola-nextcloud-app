@@ -102,9 +102,9 @@ final class JobTrackerTest extends TestCase {
 		return $user;
 	}
 
-	private function job(JobState $state, string $owner = 'alice', string $connection = 'default', ?string $formUrl = null): void {
+	private function job(JobState $state, string $owner = 'alice', string $connection = 'default', ?string $formUrl = null, ?string $cancelReason = null): void {
 		$this->epistola->jobItems[self::REQUEST] = [new JobItem($state, $this->sealer->seal(new Destination($connection, $owner, 85)), null, 'Brief.pdf')];
-		$this->epistola->jobStatuses[self::REQUEST] = new JobStatus(self::REQUEST, $state, $formUrl, null);
+		$this->epistola->jobStatuses[self::REQUEST] = new JobStatus(self::REQUEST, $state, $formUrl, $cancelReason);
 	}
 
 	private function file(string $name, int $id): File {
@@ -175,6 +175,13 @@ final class JobTrackerTest extends TestCase {
 	public function testAFormLinkIsOnlyGivenWhileTheFormIsOpen(): void {
 		$this->job(JobState::Pending, formUrl: 'https://epistola.example/forms/x');
 		$this->assertNull($this->tracker->ask(self::user('alice'), 'default', self::REQUEST)->formUrl);
+	}
+
+	public function testAnExpiredFormIsToldFromOneThatWasCancelled(): void {
+		foreach (['expired' => 'expired', 'user' => null, 'caller' => null] as $reason => $problem) {
+			$this->job(JobState::Cancelled, cancelReason: $reason);
+			$this->assertSame($problem, $this->tracker->ask(self::user('alice'), 'default', self::REQUEST)->problem);
+		}
 	}
 
 	private function proof(?string $fileName = 'Brief (35be206e4543).pdf', string $user = 'alice'): string {

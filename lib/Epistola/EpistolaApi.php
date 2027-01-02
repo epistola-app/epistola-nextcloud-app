@@ -60,4 +60,13 @@ interface EpistolaApi {
 	public function download(string $documentId);
 
 	public function delete(string $documentId): void;
+
+	/**
+	 * The origins whose pages may show this application's forms in a frame
+	 * (contract ADR 0011). Empty: none yet. Null: Epistola does not say, because it
+	 * is too old to allow any.
+	 *
+	 * @return list<string>|null
+	 */
+	public function formEmbedOrigins(): ?array;
 }

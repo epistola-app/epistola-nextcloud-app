@@ -37,7 +37,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 # The contract that released Suites implement, and the candidate of the next.
-for tag in ${EPISTOLA_MOCK_TAG:-2.1.3 2.2.0-rc.1}; do
+for tag in ${EPISTOLA_MOCK_TAG:-2.1.3 2.2.0-rc.5}; do
   echo "Contract $tag"
   docker rm -f epistola-contract-mock >/dev/null 2>&1 || true
   docker run -d --name epistola-contract-mock -p 127.0.0.1:4010:4010 "ghcr.io/epistola-app/epistola-contract/mock-server:$tag" >/dev/null

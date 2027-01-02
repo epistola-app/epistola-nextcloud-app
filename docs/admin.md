@@ -39,6 +39,26 @@ Allow this Nextcloud as a return URL of the application, such as
 `https://cloud.example.org`. Epistola's form sends people back to
 `/apps/epistola/return/…` under it, and refuses a return URL it does not allow.
 
+### The form inside Nextcloud
+
+People complete a document on Epistola's form. Two settings decide where it opens:
+
+| In Nextcloud: **Where people complete a document** | In Epistola: **Form embedding addresses** of the application | The form opens |
+| --- | --- | --- |
+| Inside Nextcloud (default) | has this Nextcloud, such as `https://cloud.example.org` | inside Nextcloud |
+| Inside Nextcloud (default) | does not have it | on a page of Epistola |
+| On a page of Epistola | either | on a page of Epistola |
+
+A change works from the next document on. From the command line it is
+`occ epistola:connection:set --form nextcloud` or `--form epistola`.
+
+- Epistola Suite 2.2.2 cannot do this yet; it needs a later release.
+- Nextcloud and Epistola's public address must both be on https.
+- **Test connection** says whether it works, and which address to add.
+- When Nextcloud is on the internet and Epistola only on your own network, Chrome and
+  Edge ask each person for permission first. The browser policy
+  `LocalNetworkAccessAllowedForUrls` gives it beforehand.
+
 ## In Nextcloud
 
 1. Install the app from the App Store. A beta is only on the Apps page of a
@@ -108,6 +128,8 @@ Epistola and its last error. The settings page shows the same.
 | Documents never arrive | `epistola:connection:list` shows when the app last reached Epistola, and its last error. |
 | Documents arrive only while someone waits | Do Nextcloud's background jobs run from cron? Administration settings → Basic settings shows when they last ran. |
 | "Epistola refused the document" when starting | Usually the return URL: allow this Nextcloud's address in Epistola. |
+| The form opens on a page of Epistola, not inside Nextcloud | **Test connection** says what is missing ([above](#the-form-inside-nextcloud)). |
+| "The form does not open here yet" | This browser cannot reach Epistola, was not given permission to, or a proxy adds a content security policy of its own. The form still opens as a page. |
 | The test says the key may not read catalogs | A permission is missing from the key's application. |
 | A user is told their storage is full | A document needs room in the folder it goes to: at least 1 MB to start one, and its own size to be saved. One that did not fit stays in Epistola. |
 | A user is told a document could not be created | Their notification carries a reference: the request id. Epistola has the reason. |

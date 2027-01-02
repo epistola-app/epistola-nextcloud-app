@@ -13,6 +13,7 @@ than deleting it.
 | E3 | ~~Does Suite implement interactive generation fully, including `returnUrl` allow-listing for a Nextcloud origin?~~ Yes, in 2.2.0-rc.1: allowed per application in `applications.allowed_return_urls`. The form sent the browser back to `/apps/epistola/return/default?epistolaRequestId=…&epistolaRequestStatus=pending`, as the contract says. Proven in the local run, 2026-12-16, and with the released Suite 2.2.2, 2026-12-30. | 0007 |
 | E4 | How long does a finished result stay in the feed when no collector runs, for instance during a week without cron? | 0003 |
 | E5 | Can an application's key check that the application is restricted to its own documents? Bridge ADR 0026 found it cannot. | 0005 |
+| E6 | Does the form in a frame work on https with Epistola on another site, in every browser Nextcloud supports? It then depends on a partitioned cookie. Tried so far only on `http://localhost`, where that cookie is not needed: Chromium, Firefox and WebKit, with a build of the Suite's form embedding, 2027-01-02. A browser that does not keep the cookie shows no form, and the page offers it as a page of its own. | 0007 |
 
 ## Nextcloud
 

@@ -31,8 +31,21 @@
 				{{ t('epistola', 'Remove documents from Epistola once they are saved in Nextcloud') }}
 			</NcCheckboxRadioSwitch>
 
+			<fieldset class="epistola-admin__choice">
+				<legend>{{ t('epistola', 'Where people complete a document') }}</legend>
+				<NcCheckboxRadioSwitch v-model="formPlace" type="radio" name="epistola-form" value="nextcloud">
+					{{ t('epistola', 'Inside Nextcloud, once Epistola allows this Nextcloud\'s address') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch v-model="formPlace" type="radio" name="epistola-form" value="epistola">
+					{{ t('epistola', 'On a page of Epistola, which sends them back afterwards') }}
+				</NcCheckboxRadioSwitch>
+			</fieldset>
+
 			<NcNoteCard v-if="message" :type="messageType">
 				{{ message }}
+			</NcNoteCard>
+			<NcNoteCard v-if="formHint" type="warning">
+				{{ formHint }}
 			</NcNoteCard>
 
 			<div class="epistola-admin__buttons">
@@ -57,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CollectorStatus, OrganisationDetails } from '../api.ts'
+import type { CollectorStatus, ConnectionTest, OrganisationDetails } from '../api.ts'
 
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -82,6 +95,7 @@ const busy = ref(false)
 const saved = ref(false)
 const hasApiKey = ref(false)
 const message = ref('')
+const formHint = ref('')
 const messageType = ref<'success' | 'error' | 'warning'>('success')
 const collector = ref<CollectorStatus | null>(null)
 const form = reactive({
@@ -92,6 +106,13 @@ const form = reactive({
 	environment: '',
 	organisation: { name: '', address: '', postalCode: '', city: '', country: '', signatory: '' } as Required<OrganisationDetails>,
 	deleteAfterDownload: true,
+	formInNextcloud: true,
+})
+const formPlace = computed({
+	get: () => form.formInNextcloud ? 'nextcloud' : 'epistola',
+	set: (place: string) => {
+		form.formInNextcloud = place === 'nextcloud'
+	},
 })
 
 const collectorSummary = computed(() => {
@@ -120,6 +141,7 @@ onMounted(async () => {
 				tenant: connection.tenant,
 				environment: connection.environment ?? '',
 				deleteAfterDownload: connection.deleteAfterDownload,
+				formInNextcloud: connection.formInNextcloud,
 			})
 			Object.assign(form.organisation, connection.organisation)
 			hasApiKey.value = connection.hasApiKey
@@ -131,9 +153,24 @@ onMounted(async () => {
 	}
 })
 
+/** What is missing before the form opens inside Nextcloud, for whoever can solve it. */
+function describeForm(result: ConnectionTest): string {
+	switch (result.formEmbedding) {
+	case 'not-allowed':
+		return t('epistola', 'The form does not open inside Nextcloud yet, but on a page of Epistola: Epistola does not allow it. Add {origin} to the form embedding addresses of the application in Epistola. Nextcloud and Epistola must both be on https.', { origin: result.origin ?? '' }, { escape: false })
+	case 'not-supported':
+		return t('epistola', 'The form does not open inside Nextcloud, but on a page of Epistola: this version of Epistola cannot do it yet.')
+	case 'unknown':
+		return t('epistola', 'Epistola did not say whether its form may open inside Nextcloud. Until it does, the form opens on a page of Epistola.')
+	default:
+		return ''
+	}
+}
+
 async function save(): Promise<void> {
 	busy.value = true
 	message.value = ''
+	formHint.value = ''
 	try {
 		// The server asks for it too (#[PasswordConfirmationRequired]): the key
 		// lets anyone holding it generate documents in the organisation's name.
@@ -163,8 +200,10 @@ async function save(): Promise<void> {
 
 async function test(): Promise<void> {
 	busy.value = true
+	formHint.value = ''
 	try {
 		const result = await testConnection(CONNECTION_ID)
+		formHint.value = result.ok ? describeForm(result) : ''
 		if (!result.ok) {
 			message.value = result.message ?? t('epistola', 'The connection does not work.')
 			messageType.value = 'error'
@@ -196,6 +235,12 @@ async function test(): Promise<void> {
 .epistola-admin__buttons {
 	display: flex;
 	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.epistola-admin__choice {
+	margin: 0;
+	padding: 0;
+	border: 0;
 }
 
 .epistola-admin__hint {

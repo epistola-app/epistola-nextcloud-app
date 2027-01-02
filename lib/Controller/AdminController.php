@@ -13,6 +13,7 @@ use OCA\Epistola\Connection\OrganisationDetails;
 use OCA\Epistola\Epistola\EpistolaApiFactory;
 use OCA\Epistola\Epistola\EpistolaException;
 use OCA\Epistola\Epistola\EpistolaUnavailable;
+use OCA\Epistola\Generation\EmbeddedForms;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -28,6 +29,7 @@ final class AdminController extends Controller {
 		private readonly ConnectionRepository $connections,
 		private readonly EpistolaApiFactory $apiFactory,
 		private readonly CollectorStatus $status,
+		private readonly EmbeddedForms $forms,
 		private readonly IL10N $l,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -43,7 +45,7 @@ final class AdminController extends Controller {
 	 */
 	#[PasswordConfirmationRequired]
 	#[FrontpageRoute(verb: 'PUT', url: '/api/admin/connections/{id}')]
-	public function save(string $id, string $label, string $baseUrl, string $tenant, #[\SensitiveParameter] string $apiKey = '', ?string $environment = null, array $organisation = [], bool $deleteAfterDownload = true): JSONResponse {
+	public function save(string $id, string $label, string $baseUrl, string $tenant, #[\SensitiveParameter] string $apiKey = '', ?string $environment = null, array $organisation = [], bool $deleteAfterDownload = true, bool $formInNextcloud = true): JSONResponse {
 		try {
 			$saved = $this->connections->save(new Connection(
 				$id,
@@ -54,6 +56,7 @@ final class AdminController extends Controller {
 				$environment !== null && trim($environment) !== '' ? trim($environment) : null,
 				OrganisationDetails::fromArray($organisation),
 				$deleteAfterDownload,
+				$formInNextcloud,
 			));
 		} catch (InvalidConnection $e) {
 			return new JSONResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
@@ -90,6 +93,9 @@ final class AdminController extends Controller {
 			'ok' => true,
 			'catalogs' => array_map(static fn ($c): string => $c->name, $catalogs),
 			'environments' => array_map(static fn ($e): string => $e->key, $environments),
+			// Whether Epistola goes along with the form inside Nextcloud, and the address it has to allow.
+			'formEmbedding' => $connection->formInNextcloud ? $this->forms->embedding($connection) : null,
+			'origin' => $this->forms->ownOrigin(),
 			'environmentKnown' => $connection->environment === null || in_array($connection->environment, array_map(static fn ($e): string => $e->key, $environments), true),
 		]);
 	}
@@ -105,6 +111,7 @@ final class AdminController extends Controller {
 			'environment' => $connection->environment,
 			'organisation' => $connection->organisation->toArray(),
 			'deleteAfterDownload' => $connection->deleteAfterDownload,
+			'formInNextcloud' => $connection->formInNextcloud,
 			'collector' => $this->status->get($connection->id),
 		];
 	}

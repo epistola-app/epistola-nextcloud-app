@@ -6,7 +6,7 @@
 # client, which fails behind some VPN and Podman setups where libc succeeds.
 FROM docker.io/library/composer:2.11 AS composer
 
-FROM docker.io/library/php:8.5-cli
+FROM docker.io/library/php:8.6-cli
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip \

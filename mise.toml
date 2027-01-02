@@ -9,11 +9,16 @@ gitleaks = "8.30.1"
 [tasks.setup]
 description = "Install PHP and JavaScript dependencies, and the Git hooks"
 run = [
+  "scripts/contract_client.py",
   "bin/tool composer install",
   "pnpm install",
   "npm install --prefix .husky --no-audit --no-fund",
   "git config core.hooksPath .husky",
 ]
+
+[tasks."client:fetch"]
+description = "Put the contract's PHP client, in the version this app uses, in lib/Vendor (ADR 0014)"
+run = "scripts/contract_client.py"
 
 [tasks.test]
 description = "PHP unit tests"
@@ -32,7 +37,7 @@ description = "Format the PHP code"
 run = "bin/tool vendor/bin/php-cs-fixer fix"
 
 [tasks."test:contract"]
-description = "The Epistola client against the contract's mock servers"
+description = "The app's use of Epistola against the contract's mock servers"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail

@@ -10,24 +10,19 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Nextcloud's HTTP client, as far as the app uses it, on PHP's own streams: the
- * real one needs a running Nextcloud. Supports the options HttpEpistolaApi passes:
- * headers, query, body, timeout and stream.
+ * real one needs a running Nextcloud. Supports the options NextcloudTransport passes:
+ * headers, body, timeout, stream, and not to follow redirects.
  */
 final class StreamHttpClient {
 	public static function create(TestCase $test): IClient {
 		/** @var IClient&\PHPUnit\Framework\MockObject\Stub $client */
 		$client = (new \ReflectionMethod(TestCase::class, 'createStub'))->invoke(null, IClient::class);
-		foreach (['get' => 'GET', 'post' => 'POST', 'put' => 'PUT', 'delete' => 'DELETE'] as $method => $verb) {
-			$client->method($method)->willReturnCallback(static fn (string $uri, array $options = []): IResponse => self::send($verb, $uri, $options));
-		}
+		$client->method('request')->willReturnCallback(self::send(...));
 		return $client;
 	}
 
 	/** @param array<string, mixed> $options */
 	private static function send(string $method, string $uri, array $options): IResponse {
-		if (is_array($options['query'] ?? null) && $options['query'] !== []) {
-			$uri .= (str_contains($uri, '?') ? '&' : '?') . http_build_query($options['query']);
-		}
 		$headers = [];
 		foreach ((array)($options['headers'] ?? []) as $name => $value) {
 			$headers[] = $name . ': ' . $value;
@@ -38,6 +33,7 @@ final class StreamHttpClient {
 			'content' => (string)($options['body'] ?? ''),
 			'timeout' => (float)($options['timeout'] ?? 30),
 			'ignore_errors' => true,
+			'follow_location' => 0,
 			'protocol_version' => 1.1,
 		]]);
 		$stream = @fopen($uri, 'r', false, $context);

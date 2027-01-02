@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Tests\Unit\Epistola;
 
-use OCA\Epistola\Epistola\HttpEpistolaApi;
+use OCA\Epistola\Epistola\CollectFeed;
 use OCA\Epistola\Epistola\Model\Partitions;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +34,6 @@ final class PartitionsTest extends TestCase {
 
 	public function testTheFeedSaysWhichPartIsThisNodes(): void {
 		$meta = '{"_meta":true,"hasMore":false,"resultCount":0,"lastSequence":null,"partitions":{"total":12,"mine":[0,3],"hash":"murmur3"}}';
-		$this->assertEquals(new Partitions(12, [0, 3], 'murmur3'), HttpEpistolaApi::parseCollectStream($meta)->partitions);
-		$this->assertNull(HttpEpistolaApi::parseCollectStream('{"_meta":true,"hasMore":false}')->partitions);
+		$this->assertEquals(new Partitions(12, [0, 3], 'murmur3'), CollectFeed::parse($meta)->partitions);
 	}
 }

@@ -49,6 +49,10 @@ mise run licences          # REUSE
 local/setup.sh             # local Nextcloud on :8080 against a Suite on :4000
 ```
 
+`lib/Vendor` holds the contract's PHP client, renamed into this app's namespace (ADR 0014).
+It is not in Git: `scripts/contract_client.py` fetches the version it names. Never edit it, and
+keep it behind `lib/Epistola`.
+
 PHP is not installed on the host: `bin/tool <command>` runs it in
 `local/tools/Containerfile`. TypeScript stays on 6 until Volar supports 7. pnpm
 refuses packages younger than its minimum release age; pin an older version

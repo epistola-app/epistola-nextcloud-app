@@ -16,6 +16,6 @@ class EpistolaApiFactory {
 
 	/** @param ?string $nodeId the node to collect for, when it is not this server */
 	public function forConnection(Connection $connection, ?string $nodeId = null): EpistolaApi {
-		return new HttpEpistolaApi($this->clientService->newClient(), $connection, $this->identity, $nodeId);
+		return new ClientEpistolaApi(new NextcloudTransport($this->clientService->newClient()), $connection, $this->identity, $nodeId);
 	}
 }

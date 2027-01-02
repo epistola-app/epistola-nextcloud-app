@@ -14,8 +14,9 @@ enum JobState: string {
 	case Cancelled = 'cancelled';
 	case Unknown = 'unknown';
 
-	public static function parse(mixed $value): self {
-		return is_string($value) ? (self::tryFrom($value) ?? self::Unknown) : self::Unknown;
+	/** From the client, which gives a status it does not know as text. */
+	public static function of(\BackedEnum|string $status): self {
+		return self::tryFrom((string)($status instanceof \BackedEnum ? $status->value : $status)) ?? self::Unknown;
 	}
 
 	public function isFinal(): bool {

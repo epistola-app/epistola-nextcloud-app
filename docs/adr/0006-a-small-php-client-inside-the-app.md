@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-- Status: Accepted
+- Status: Superseded by 0014
 - Related: 0002, 0003
 
 ## Context

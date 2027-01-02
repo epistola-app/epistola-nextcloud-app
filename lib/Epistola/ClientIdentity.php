@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 namespace OCA\Epistola\Epistola;
 
+use OCA\Epistola\Vendor\Epistola\Client\Identity\ClientIdentity as Identity;
 use OCP\App\IAppManager;
 use OCP\IConfig;
 use OCP\ServerVersion;
 
-/**
- * The identity headers every Epistola client sends: a `User-Agent` that starts
- * with the contract version, and `X-EP-Node-Id`, which makes a collector a node
- * of its application's consumer.
- */
+/** Who the app says it is to Epistola, and which node of its application's consumer. */
 class ClientIdentity {
-	/** The contract version this client was written against. */
-	public const CONTRACT_VERSION = '2.2.0';
-
 	public function __construct(
 		private readonly IAppManager $appManager,
 		private readonly IConfig $config,
@@ -24,13 +18,13 @@ class ClientIdentity {
 	) {
 	}
 
-	public function userAgent(): string {
-		return sprintf(
-			'epistola-contract/%s epistola-nextcloud/%s nextcloud/%s',
-			self::CONTRACT_VERSION,
-			$this->appManager->getAppVersion('epistola'),
-			$this->serverVersion->getVersionString(),
-		);
+	/** @param ?string $nodeId the node to speak for, when it is not this server */
+	public function forNode(?string $nodeId = null): Identity {
+		return new Identity($nodeId ?? $this->nodeId(), [
+			'epistola-nextcloud' => $this->appManager->getAppVersion('epistola'),
+			// "36.0.0 beta 1" before a release; a space would start another product.
+			'nextcloud' => str_replace(' ', '-', $this->serverVersion->getVersionString()),
+		]);
 	}
 
 	/**

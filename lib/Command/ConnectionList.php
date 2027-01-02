@@ -26,11 +26,12 @@ final class ConnectionList extends Command {
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$table = new Table($output);
-		$table->setHeaders(['id', 'label', 'url', 'tenant', 'environment', 'key', 'last collected', 'last error']);
+		$table->setHeaders(['id', 'label', 'url', 'tenant', 'environment', 'form', 'key', 'last collected', 'last error']);
 		foreach ($this->connections->all() as $c) {
 			$status = $this->status->get($c->id);
 			$table->addRow([
 				$c->id, $c->label, $c->baseUrl, $c->tenant, $c->environment ?? '-',
+				$c->formInNextcloud ? 'nextcloud' : 'epistola',
 				$c->apiKey() !== '' ? 'set' : 'missing',
 				$status['lastContactAt'] !== null ? date('c', $status['lastContactAt']) : 'never',
 				$status['lastError'] ?? '-',

@@ -5,7 +5,7 @@ moving parts, and none of them stores jobs.
 
 | Part | Runs as | Does |
 | --- | --- | --- |
-| **Front end** | Vue, inside Files, Contacts and the app's own pages | Template picker, contact and event pickers, file actions, the return page |
+| **Front end** | Vue, inside Files, Contacts and the app's own pages | Template picker, contact and event pickers, file actions, the page for the form, the return page |
 | **Submitter** | PHP controllers and background jobs | Gathers the Nextcloud context, seals the destination, submits to Epistola |
 | **Collector** | The return page's checks, a background job, or `occ epistola:collect`; one at a time (ADR 0012) | Drains Epistola's result feed and writes the PDFs |
 
@@ -21,9 +21,10 @@ Person        Nextcloud app                          Epistola
   │               │ seals {user, folder} → correlationId (ADR 0004)
   │               │ generateDocument(interactive: ALWAYS,│
   │               │   returnUrl: /apps/epistola/return) ▶│ awaiting-input
-  │◀── redirect to interactive.url ─────────────────────│
+  │◀── /apps/epistola/form/… │ ping: may we frame it? ─▶│
+  │   the form in that page, or as a page of its own (ADR 0007)
   │ completes and submits the form ────────────────────▶│ renders
-  │◀── returnUrl?epistolaRequestId=… ───────────────────│
+  │◀── return page?epistolaRequestId=… ─────────────────│
   │──────────────▶│ status + job item; unseal; same user?│
   │   "Being generated…", then a link to the folder     │
                   │                                     │
@@ -77,7 +78,7 @@ Admin settings, stored in Nextcloud's app configuration:
 
 | Setting | Notes |
 | --- | --- |
-| **Connections**: id, Epistola URL, tenant, API key, default environment, organisation details | A list; the first release edits one. The key is a sensitive value (ADR 0005) |
+| **Connections**: id, Epistola URL, tenant, API key, default environment, organisation details, where the form opens | A list; the first release edits one. The key is a sensitive value (ADR 0005) |
 | Group mapping: connection, catalogs, environment | Which templates a group sees; not a security boundary. Not in the first release |
 | Filename pattern, default folder | |
 | Extra tag per template | For example "to approve" (ADR 0009) |

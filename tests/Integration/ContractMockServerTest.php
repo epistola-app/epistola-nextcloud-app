@@ -113,6 +113,11 @@ final class ContractMockServerTest extends TestCase {
 		$this->addToAssertionCount(1);
 	}
 
+	public function testAPingWithoutANodeIdIsOneTheContractAccepts(): void {
+		// Contract 2.1 does not have the member; the mock of 2.2 answers the contract's example.
+		$this->assertContains($this->api->formEmbedOrigins(), [null, ['https://cases.example.org']]);
+	}
+
 	public function testAProblemFromEpistolaIsReadAsOne(): void {
 		$this->expectException(EpistolaException::class);
 		$this->api->generate(new GenerationRequest(

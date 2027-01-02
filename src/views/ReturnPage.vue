@@ -11,7 +11,7 @@
 							<NcButton v-if="job?.delivered && job.fileId !== null" variant="primary" :href="fileUrl(job.fileId)">
 								{{ t('epistola', 'Open document') }}
 							</NcButton>
-							<NcButton v-if="job?.state === 'awaiting-input' && job.formUrl" variant="primary" :href="job.formUrl">
+							<NcButton v-if="job?.state === 'awaiting-input' && job.formUrl" variant="primary" :href="formPage">
 								{{ t('epistola', 'Back to the form') }}
 							</NcButton>
 							<NcButton v-if="job?.folderPath" variant="secondary" :href="folderUrl(job.folderPath)">
@@ -56,6 +56,8 @@ const job = ref<JobView | null>(null)
 const error = ref('')
 const gaveUp = ref(false)
 const newUrl = generateUrl('/apps/epistola/')
+// Not job.formUrl: that page decides whether the form opens inside Nextcloud.
+const formPage = generateUrl('/apps/epistola/form/{connectionId}/{requestId}', { connectionId: initial.connectionId, requestId: initial.requestId })
 
 const finished = computed(() => job.value !== null && (job.value.delivered || job.value.state === 'failed' || job.value.state === 'cancelled' || job.value.state === 'awaiting-input'))
 const waiting = computed(() => error.value === '' && !finished.value && !gaveUp.value)
@@ -126,6 +128,10 @@ async function look(): Promise<JobView> {
 	}
 	const answer = await askJob(initial.connectionId, initial.requestId)
 	ask = knownProof(initial.requestId) === null
+	if (initial.reportedStatus === 'expired' && answer.state === 'awaiting-input') {
+		// Our page for the form heard so from the form; Epistola ends the job a moment later.
+		return { ...answer, state: 'cancelled', problem: 'expired', formUrl: null }
+	}
 	return answer
 }
 

@@ -102,6 +102,7 @@ class ConnectionRepository {
 			environment: is_string($environment) && $environment !== '' ? $environment : null,
 			organisation: OrganisationDetails::fromArray(is_array($stored['organisation'] ?? null) ? $stored['organisation'] : []),
 			deleteAfterDownload: ($stored['deleteAfterDownload'] ?? true) !== false,
+			formInNextcloud: ($stored['formInNextcloud'] ?? true) !== false,
 		);
 	}
 
@@ -115,6 +116,7 @@ class ConnectionRepository {
 			'environment' => $connection->environment,
 			'organisation' => $connection->organisation->toArray(),
 			'deleteAfterDownload' => $connection->deleteAfterDownload,
+			'formInNextcloud' => $connection->formInNextcloud,
 		];
 	}
 

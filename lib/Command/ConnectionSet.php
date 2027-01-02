@@ -32,7 +32,8 @@ final class ConnectionSet extends Command {
 			->addOption('api-key', null, InputOption::VALUE_REQUIRED, 'API key of the Epistola application; read from EPISTOLA_API_KEY when not given')
 			->addOption('environment', null, InputOption::VALUE_REQUIRED, 'Environment key; empty for none')
 			->addOption('organisation', null, InputOption::VALUE_REQUIRED, 'Organisation name for prefill')
-			->addOption('keep-documents', null, InputOption::VALUE_NONE, 'Leave delivered documents in Epistola');
+			->addOption('keep-documents', null, InputOption::VALUE_NONE, 'Leave delivered documents in Epistola')
+			->addOption('form', null, InputOption::VALUE_REQUIRED, 'Where people complete a document: "nextcloud", where Epistola allows it, or "epistola"');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -47,6 +48,12 @@ final class ConnectionSet extends Command {
 			$organisation = OrganisationDetails::fromArray(['name' => $input->getOption('organisation')] + $organisation->toArray());
 		}
 
+		$form = $input->getOption('form');
+		if (!in_array($form, [null, 'nextcloud', 'epistola'], true)) {
+			$output->writeln('<error>--form is "nextcloud" or "epistola".</error>');
+			return self::INVALID;
+		}
+
 		try {
 			$this->connections->save(new Connection(
 				$id,
@@ -57,6 +64,7 @@ final class ConnectionSet extends Command {
 				$environment === '' ? null : $environment,
 				$organisation,
 				$input->getOption('keep-documents') ? false : ($current?->deleteAfterDownload ?? true),
+				$form !== null ? $form === 'nextcloud' : ($current?->formInNextcloud ?? true),
 			));
 		} catch (InvalidConnection $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');

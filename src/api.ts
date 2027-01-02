@@ -63,6 +63,7 @@ export interface ConnectionView {
 	environment: string | null
 	organisation: OrganisationDetails
 	deleteAfterDownload: boolean
+	formInNextcloud: boolean
 	collector: CollectorStatus
 }
 
@@ -72,6 +73,10 @@ export interface ConnectionTest {
 	catalogs?: string[]
 	environments?: string[]
 	environmentKnown?: boolean
+	/** Whether Epistola lets this Nextcloud show its form in a page; null when the connection does not want it. */
+	formEmbedding?: 'allowed' | 'not-allowed' | 'not-supported' | 'unknown' | null
+	/** This Nextcloud's address, as Epistola has to allow it. */
+	origin?: string
 }
 
 const url = (path: string, params: Record<string, string> = {}) => generateUrl('/apps/epistola' + path, params)

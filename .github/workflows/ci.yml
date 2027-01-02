@@ -53,7 +53,7 @@ jobs:
         ports:
           - 4011:4010
       mock:
-        image: ghcr.io/epistola-app/epistola-contract/mock-server:2.2.0-rc.1
+        image: ghcr.io/epistola-app/epistola-contract/mock-server:2.2.0-rc.5
         ports:
           - 4010:4010
     steps:

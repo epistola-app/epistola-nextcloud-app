@@ -25,6 +25,8 @@ final readonly class Connection {
 		public ?string $environment,
 		public OrganisationDetails $organisation,
 		public bool $deleteAfterDownload = true,
+		/** Show Epistola's form inside Nextcloud, where Epistola allows it; else send people to it (ADR 0007). */
+		public bool $formInNextcloud = true,
 	) {
 		if (preg_match(self::ID_PATTERN, $id) !== 1) {
 			throw new InvalidConnection('A connection id is 1 to 16 lowercase letters, digits and dashes.');
@@ -52,6 +54,6 @@ final readonly class Connection {
 	}
 
 	public function withApiKey(#[\SensitiveParameter] string $apiKey): self {
-		return new self($this->id, $this->label, $this->baseUrl, $this->tenant, $apiKey, $this->environment, $this->organisation, $this->deleteAfterDownload);
+		return new self($this->id, $this->label, $this->baseUrl, $this->tenant, $apiKey, $this->environment, $this->organisation, $this->deleteAfterDownload, $this->formInNextcloud);
 	}
 }

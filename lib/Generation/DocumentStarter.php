@@ -79,10 +79,13 @@ class DocumentStarter {
 			routingKey: $this->lease->partitions($connection->id, $this->identity->nodeId())?->routingKey(),
 		));
 
-		$nextUrl = $submission->formUrl;
-		if ($nextUrl === null && $command->mode === GenerationMode::Interactive) {
-			$nextUrl = $returnUrl . '?' . http_build_query(['epistolaRequestId' => $submission->requestId, 'epistolaRequestStatus' => $submission->state->value]);
-		}
+		$nextUrl = match (true) {
+			$command->mode !== GenerationMode::Interactive => null,
+			// Our page for the form, which finds out whether Epistola allows that (ADR 0007).
+			$submission->formUrl !== null && $connection->formInNextcloud => $this->urlGenerator->linkToRouteAbsolute('epistola.page.form', ['connectionId' => $connection->id, 'requestId' => $submission->requestId]),
+			$submission->formUrl !== null => $submission->formUrl,
+			default => $returnUrl . '?' . http_build_query(['epistolaRequestId' => $submission->requestId, 'epistolaRequestStatus' => $submission->state->value]),
+		};
 		$proof = new JobProof($connection->id, $submission->requestId, $folder->getId(), FilenameBuilder::forResult($filename, $submission->requestId, $choice->templateKey));
 		return new StartedDocument($connection->id, $submission->requestId, $nextUrl, $this->proofs->issue($user, $proof));
 	}

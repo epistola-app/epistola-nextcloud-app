@@ -3,6 +3,7 @@ import { createAppConfig } from '@nextcloud/vite-config'
 // Each entry becomes js/epistola-<name>.mjs, which PHP loads with Util::addScript.
 export default createAppConfig({
 	main: 'src/main.ts',
+	form: 'src/form.ts',
 	return: 'src/return.ts',
 	admin: 'src/admin.ts',
 	files: 'src/files.ts',

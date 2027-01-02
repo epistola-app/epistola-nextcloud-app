@@ -35,6 +35,8 @@ final class HttpEpistolaApi implements EpistolaApi {
 	private const PROBLEM = 'application/problem+json';
 	private const PAGE_SIZE = 100;
 	private const TIMEOUT_SECONDS = 30;
+	/** Someone waits for the form to open, and it can open without the answer. */
+	private const PING_TIMEOUT_SECONDS = 5;
 
 	public function __construct(
 		private readonly IClient $client,
@@ -176,6 +178,20 @@ final class HttpEpistolaApi implements EpistolaApi {
 		$this->send('DELETE', '/documents/' . rawurlencode($documentId));
 	}
 
+	public function formEmbedOrigins(): ?array {
+		// Without our node id. Epistola takes a ping that has one for a node that is
+		// collecting again and gives it partitions, outside the rules that keep
+		// results from getting lost then (ADR 0013).
+		$body = $this->json($this->request('POST', $this->connection->apiBase() . '/ping', [
+			'headers' => ['Content-Type' => self::JSON],
+			'body' => '{}',
+			'timeout' => self::PING_TIMEOUT_SECONDS,
+		]));
+		$details = is_array($body['details'] ?? null) ? $body['details'] : [];
+		$origins = $details['formEmbedOrigins'] ?? null;
+		return is_array($origins) ? array_values(array_filter($origins, is_string(...))) : null;
+	}
+
 	/**
 	 * Parses a collect response: one result per line, the meta line last. The
 	 * body is decoded here if the HTTP client left it compressed.
@@ -254,14 +270,18 @@ final class HttpEpistolaApi implements EpistolaApi {
 
 	/** @param array<string, mixed> $options */
 	private function send(string $method, string $path, #[\SensitiveParameter] array $options = []): IResponse {
-		$url = $this->connection->apiBase() . '/tenants/' . rawurlencode($this->connection->tenant) . $path;
+		$options['headers'] = ($options['headers'] ?? []) + ['X-EP-Node-Id' => $this->nodeId ?? $this->identity->nodeId()];
+		return $this->request($method, $this->connection->apiBase() . '/tenants/' . rawurlencode($this->connection->tenant) . $path, $options);
+	}
+
+	/** @param array<string, mixed> $options */
+	private function request(string $method, string $url, #[\SensitiveParameter] array $options): IResponse {
 		$options['headers'] = ($options['headers'] ?? []) + [
 			'Authorization' => 'ApiKey ' . $this->connection->apiKey(),
 			'Accept' => self::JSON . ', ' . self::PROBLEM,
 			'User-Agent' => $this->identity->userAgent(),
-			'X-EP-Node-Id' => $this->nodeId ?? $this->identity->nodeId(),
 		];
-		$options['timeout'] = self::TIMEOUT_SECONDS;
+		$options['timeout'] ??= self::TIMEOUT_SECONDS;
 		$options['http_errors'] = false;
 		// No override of Nextcloud's own rule on local addresses: an Epistola on
 		// the same network needs allow_local_remote_servers, as any other service.

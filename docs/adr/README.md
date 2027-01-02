@@ -16,7 +16,7 @@ means the decision was taken, not that it has been built.
 | 0004 | [The destination travels sealed in the correlation id](0004-the-destination-travels-sealed-in-the-correlation-id.md) | Accepted, amended 2026-12-16 |
 | 0005 | [One Epistola application per connection](0005-one-epistola-application-per-connection.md) | Accepted, amended 2026-12-16 |
 | 0006 | [A small PHP client inside the app](0006-a-small-php-client-inside-the-app.md) | Accepted |
-| 0007 | [Complete documents on Epistola's form](0007-complete-documents-on-epistolas-form.md) | Accepted, amended 2026-12-29 |
+| 0007 | [Complete documents on Epistola's form](0007-complete-documents-on-epistolas-form.md) | Accepted, amended 2027-01-02 |
 | 0008 | [Prefill from a published Nextcloud context](0008-prefill-from-a-published-nextcloud-context.md) | Accepted, amended 2026-12-16 |
 | 0009 | [Tag generated documents](0009-tag-generated-documents.md) | Accepted |
 | 0010 | [Licence: EUPL-1.2](0010-licence.md) | Accepted |

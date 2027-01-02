@@ -53,6 +53,21 @@ final class ConnectionRepositoryTest extends TestCase {
 		$this->assertCount(2, $repository->all());
 	}
 
+	public function testWhereTheFormOpensIsKept(): void {
+		[$config] = InMemoryAppConfig::create($this);
+		$repository = new ConnectionRepository($config);
+		foreach ([false, true] as $inNextcloud) {
+			$repository->save(new Connection('default', 'x', 'https://epistola.example/api', 'acme', '', null, new OrganisationDetails(), formInNextcloud: $inNextcloud));
+			$this->assertSame($inNextcloud, $repository->get('default')->formInNextcloud);
+		}
+	}
+
+	public function testAConnectionSavedBeforeThereWasAChoiceOpensTheFormInNextcloud(): void {
+		[$config] = InMemoryAppConfig::create($this);
+		$config->setValueArray('epistola', 'connections', [['id' => 'default', 'label' => 'x', 'baseUrl' => 'https://epistola.example/api', 'tenant' => 'acme']]);
+		$this->assertTrue((new ConnectionRepository($config))->get('default')->formInNextcloud);
+	}
+
 	public function testAnUnknownConnectionIsReportedByName(): void {
 		[$config] = InMemoryAppConfig::create($this);
 		$this->expectException(ConnectionNotFound::class);

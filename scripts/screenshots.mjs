@@ -34,7 +34,7 @@ const config = {
 	},
 }
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'screenshots')
+const out = process.env.SCREENSHOT_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'screenshots')
 const viewport = { width: 1440, height: 900 }
 
 const dav = `${config.baseUrl}/remote.php/dav/files/${encodeURIComponent(config.user)}/${encodeURIComponent(config.folder)}`
@@ -95,19 +95,22 @@ async function main() {
 
 		// 2. Epistola's form, prefilled, with its preview.
 		await page.locator('.start button[type=submit]').click()
-		await page.waitForURL((url) => !url.href.startsWith(config.baseUrl))
+		await page.waitForURL((url) => !url.href.startsWith(config.baseUrl) || url.pathname.includes('/apps/epistola/form/'))
+		// Inside Nextcloud when this Epistola allows it, else a page of its own (ADR 0007).
+		const form = page.url().startsWith(config.baseUrl) ? page.frameLocator('iframe.form-page__frame') : page
+		await form.getByRole('button', { name: 'Submit' }).waitFor()
 		await page.waitForLoadState('networkidle')
 		for (const [label, value] of Object.entries(config.form)) {
 			// A required field's label ends in an asterisk, so match on how it starts.
-			await page.getByLabel(new RegExp(`^\\s*${label}\\b`)).first().fill(value)
+			await form.getByLabel(new RegExp(`^\\s*${label}\\b`)).first().fill(value)
 		}
-		await page.getByRole('button', { name: 'Refresh' }).click()
-		await page.locator('[data-form-preview-frame]:not([hidden])').waitFor({ timeout: 30000 })
+		await form.getByRole('button', { name: 'Refresh' }).click()
+		await form.locator('[data-form-preview-frame]:not([hidden])').waitFor({ timeout: 30000 })
 		await page.waitForTimeout(3000)
 		await shot('2-complete-the-form')
 
 		// 3. Back in Nextcloud, once the collector has delivered it.
-		await page.getByRole('button', { name: 'Submit' }).click()
+		await form.getByRole('button', { name: 'Submit' }).click()
 		await page.waitForURL((url) => url.href.startsWith(`${config.baseUrl}/apps/epistola/return`), { timeout: 30000 })
 		await page.getByText('Your document is ready').waitFor({ timeout: 180000 })
 		await shot('3-the-document-is-ready')

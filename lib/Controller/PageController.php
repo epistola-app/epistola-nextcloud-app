@@ -5,14 +5,23 @@ declare(strict_types=1);
 namespace OCA\Epistola\Controller;
 
 use OCA\Epistola\AppInfo\Application;
+use OCA\Epistola\Epistola\EpistolaException;
+use OCA\Epistola\Epistola\EpistolaUnavailable;
+use OCA\Epistola\Generation\EmbeddedForms;
+use OCA\Epistola\Generation\JobNotFound;
+use OCA\Epistola\Generation\JobTracker;
 use OCA\Epistola\Storage\DocumentWriter;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Util;
 
@@ -22,6 +31,9 @@ final class PageController extends Controller {
 		private readonly IInitialState $initialState,
 		private readonly IUserSession $userSession,
 		private readonly DocumentWriter $writer,
+		private readonly JobTracker $jobs,
+		private readonly EmbeddedForms $forms,
+		private readonly IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -40,6 +52,44 @@ final class PageController extends Controller {
 		]);
 		Util::addScript(Application::APP_ID, 'epistola-main');
 		return new TemplateResponse(Application::APP_ID, 'main');
+	}
+
+	/**
+	 * Epistola's form, in this page when Epistola allows that, else as a page of its
+	 * own (ADR 0007). Every load gets a fresh link, as a link works once and for
+	 * minutes. Whoever has no form to complete here goes to the return page, which
+	 * says what became of the document.
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[FrontpageRoute(verb: 'GET', url: '/form/{connectionId}/{requestId}')]
+	public function form(string $connectionId, string $requestId): TemplateResponse|RedirectResponse {
+		$user = $this->userSession->getUser();
+		try {
+			$formUrl = $user !== null ? $this->jobs->ask($user, $connectionId, $requestId)->formUrl : null;
+		} catch (JobNotFound|EpistolaException|EpistolaUnavailable) {
+			$formUrl = null;
+		}
+		if ($formUrl === null) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('epistola.page.returned', ['connectionId' => $connectionId, 'epistolaRequestId' => $requestId]));
+		}
+		$origin = $this->forms->frameOrigin($connectionId, $formUrl);
+		if ($origin === null) {
+			return new RedirectResponse($formUrl);
+		}
+
+		$this->initialState->provideInitialState('form', [
+			'connectionId' => $connectionId,
+			'requestId' => $requestId,
+			'formUrl' => $formUrl,
+		]);
+		Util::addScript(Application::APP_ID, 'epistola-form');
+		$response = new TemplateResponse(Application::APP_ID, 'main');
+		$policy = new ContentSecurityPolicy();
+		$policy->addAllowedFrameDomain($origin);
+		$response->setContentSecurityPolicy($policy);
+		return $response;
 	}
 
 	/**

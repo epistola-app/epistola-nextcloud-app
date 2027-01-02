@@ -109,7 +109,10 @@ final class DocumentStarterTest extends TestCase {
 		$writer->method('isFull')->willReturnCallback(fn (): bool => $this->full);
 
 		$urls = $this->createStub(IURLGenerator::class);
-		$urls->method('linkToRouteAbsolute')->willReturnCallback(static fn (string $route, array $p): string => "http://nc.example/apps/epistola/return/{$p['connectionId']}");
+		$urls->method('linkToRouteAbsolute')->willReturnCallback(static fn (string $route, array $p): string => match ($route) {
+			'epistola.page.returned' => "http://nc.example/apps/epistola/return/{$p['connectionId']}",
+			'epistola.page.form' => "http://nc.example/apps/epistola/form/{$p['connectionId']}/{$p['requestId']}",
+		});
 		$l10n = $this->createStub(IFactory::class);
 		$l10n->method('getUserLanguage')->willReturnCallback(fn (): string => $this->language);
 
@@ -140,14 +143,19 @@ final class DocumentStarterTest extends TestCase {
 		return new StartDocument('default', CatalogRef::fromString(self::CATALOG), 'simple-letter', $folderId, $recipient, $mode, $data);
 	}
 
-	public function testAnInteractiveStartSendsThePersonToEpistolasForm(): void {
+	public function testAnInteractiveStartSendsThePersonToThePageForTheForm(): void {
 		$started = $this->starter()->start($this->user, $this->command());
 
-		$this->assertSame('https://epistola.example/form/abc', $started->nextUrl);
+		$this->assertSame('http://nc.example/apps/epistola/form/default/0193a1b2-0000-7000-8000-000000000001', $started->nextUrl);
 		$request = $this->epistola->generated[0];
 		$this->assertSame(InteractionTrigger::Always, $request->interaction?->trigger);
 		$this->assertSame('http://nc.example/apps/epistola/return/default', $request->interaction->returnUrl);
 		$this->assertSame('Simple Letter', $request->interaction->title);
+	}
+
+	public function testAConnectionCanSendThePersonToEpistolasOwnPage(): void {
+		$this->connections->save(new Connection('default', 'Demo', 'https://epistola.example/api', 'demo', 'epk', 'staging', new OrganisationDetails(), formInNextcloud: false));
+		$this->assertSame('https://epistola.example/form/abc', $this->starter()->start($this->user, $this->command())->nextUrl);
 	}
 
 	public function testTheDestinationTravelsSealedAndNamesUserConnectionAndFolder(): void {

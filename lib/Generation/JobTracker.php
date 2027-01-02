@@ -89,17 +89,19 @@ class JobTracker {
 			throw new JobNotFound();
 		}
 
-		$formUrl = $item->state === JobState::AwaitingInput ? $api->jobStatus($requestId)->formUrl : null;
+		// Only the status has the link to the form, and why a job was cancelled.
+		$status = in_array($item->state, [JobState::AwaitingInput, JobState::Cancelled], true) ? $api->jobStatus($requestId) : null;
 		$proof = new JobProof($connection->id, $requestId, $destination->folderId, $item->filename !== null ? FilenameBuilder::forResult($item->filename, $requestId, '') : null);
 		$folder = $this->writer->targetFolder($user, $destination->folderId);
 		$file = $item->state === JobState::Completed ? $this->findFile($folder, $requestId) : null;
 		return new JobView(
 			$item->state,
 			$this->writer->displayPath($user, $folder),
-			$formUrl,
+			$item->state === JobState::AwaitingInput ? $status?->formUrl : null,
 			$file !== null,
 			$file?->getId(),
 			$file?->getName(),
+			problem: $status?->cancelReason === 'expired' ? JobView::PROBLEM_EXPIRED : null,
 			proof: $this->proofs->issue($user, $proof),
 		);
 	}

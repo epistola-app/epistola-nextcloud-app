@@ -5,6 +5,9 @@
 #   ./gradlew :apps:epistola-demo:bootRun --args='--spring.profiles.active=demo,local \
 #       --epistola.generation.interactive.public-base-url=http://localhost:4000'
 #
+# The form opens inside Nextcloud when the Suite can do that: a build newer than 2.2.2,
+# whose `local` profile also allows it on http://localhost.
+#
 # Then open http://localhost:8080 as admin/admin, or as alice/alice-password.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -44,9 +47,19 @@ occ user:profile alice role "Beleidsmedewerker" >/dev/null
 occ user:setting alice settings email alice@gemeente.example >/dev/null
 docker compose exec -T -u www-data nextcloud sh -c 'mkdir -p data/alice/files/Brieven && php occ files:scan --path=/alice/files/Brieven -q'
 
-echo "Letting Epistola's form send people back to this Nextcloud"
-docker exec "$SUITE_DB_CONTAINER" psql -U epistola -d epistola -q -c \
-	"update applications set allowed_return_urls = array(select distinct unnest(allowed_return_urls || '{http://localhost:8080}')) where tenant_key = '$EPISTOLA_TENANT' and id = '00000000-0000-0000-0000-200000000001'"
+echo "Letting Epistola's form open in this Nextcloud, and send people back to it"
+# A Suite without allowed_embed_origins, 2.2 or older, opens its form as a page of its own.
+docker exec "$SUITE_DB_CONTAINER" psql -U epistola -d epistola -q -v ON_ERROR_STOP=1 -c "
+do \$\$
+declare col text;
+begin
+	for col in select column_name from information_schema.columns
+		where table_name = 'applications' and column_name in ('allowed_return_urls', 'allowed_embed_origins')
+	loop
+		execute format('update applications set %1\$I = array(select distinct unnest(%1\$I || %2\$L::text[])) where tenant_key = %3\$L and id = %4\$L',
+			col, '{http://localhost:8080}', '$EPISTOLA_TENANT', '00000000-0000-0000-0000-200000000001');
+	end loop;
+end \$\$"
 
 occ epistola:connection:list
 echo "Ready: http://localhost:8080/apps/epistola/"

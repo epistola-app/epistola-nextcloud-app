@@ -70,6 +70,37 @@ final class HttpEpistolaApiTest extends TestCase {
 		}
 	}
 
+	/** The bodies are those of the contract's conformance scenarios 202, 203 and 204. */
+	public function testWhoMayFrameAFormIsToldFromNobodyAndFromNotSaying(): void {
+		$pong = '{"status":"up","timestamp":"2026-04-21T10:30:00Z","details":{"serverVersion":"2.2.0","apiVersion":"2.2.0"%s}}';
+		$this->assertSame(
+			['https://cases.example.org', 'https://portal.example.org:8443'],
+			$this->api($this->response(200, sprintf($pong, ',"features":["time-travel","interactive-generation"],"formEmbedOrigins":["https://cases.example.org","https://portal.example.org:8443"]')))->formEmbedOrigins(),
+		);
+		$this->assertNull($this->api($this->response(200, sprintf($pong, '')))->formEmbedOrigins());
+		$this->assertSame([], $this->api($this->response(200, sprintf($pong, ',"features":["interactive-generation"],"formEmbedOrigins":[]')))->formEmbedOrigins());
+		$this->assertNull($this->api($this->response(200, '{"status":"up","timestamp":"2026-04-21T10:30:00Z"}'))->formEmbedOrigins());
+	}
+
+	/** Epistola gives partitions to a node that pings, which may lose results (ADR 0013). */
+	public function testAPingDoesNotNameThisNode(): void {
+		$sent = [];
+		$client = $this->createStub(IClient::class);
+		$client->method('post')->willReturnCallback(function (string $uri, array $options) use (&$sent): IResponse {
+			$sent[$uri] = $options['headers'];
+			return $this->response(200, '{"status":"up","_meta":true}');
+		});
+		$identity = $this->createStub(ClientIdentity::class);
+		$identity->method('nodeId')->willReturn('server-1');
+		$api = new HttpEpistolaApi($client, new Connection('default', 'x', 'https://epistola.example/api', 'acme', self::KEY, null, new OrganisationDetails()), $identity);
+		$api->formEmbedOrigins();
+		$api->collect(null, 1);
+
+		$this->assertArrayNotHasKey('X-EP-Node-Id', $sent['https://epistola.example/api/ping']);
+		$this->assertSame('ApiKey ' . self::KEY, $sent['https://epistola.example/api/ping']['Authorization']);
+		$this->assertSame('server-1', $sent['https://epistola.example/api/tenants/acme/generation/collect']['X-EP-Node-Id']);
+	}
+
 	public function testARefusalOfALocalAddressIsRecognised(): void {
 		try {
 			$this->api(new LocalServerException('no'))->listCatalogs();

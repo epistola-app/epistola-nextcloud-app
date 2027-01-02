@@ -2,8 +2,8 @@
 
 Date: 2026-12-16
 
-- Status: Accepted (amended 2026-12-29)
-- Related: 0003, 0004, 0008; Bridge ADR 0024; contract ADR 0011
+- Status: Accepted (amended 2026-12-29, 2027-01-02)
+- Related: 0003, 0004, 0008, 0013; Bridge ADR 0024; contract ADR 0011
 
 ## Context
 
@@ -68,3 +68,42 @@ The return page no longer asks Epistola for the status of its document. It asks
 Nextcloud whether the document has arrived, and that check may deliver what is
 finished, for everyone (ADR 0012). Only a browser that did not start the document
 makes Nextcloud ask Epistola, once, whose it is.
+
+## Amendment, 2027-01-02
+
+Point 2 no longer holds everywhere. Contract 2.2 lets an application's pages show
+the form in a frame (contract ADR 0011, "In the caller's own page"), once an
+administrator of Epistola allows their address.
+
+**Each connection says where its form opens: inside Nextcloud, or on a page of
+Epistola.** Inside Nextcloud is the default, and needs Epistola to allow this
+Nextcloud's address as well. Where it does not, the form opens on a page of Epistola,
+so a half-finished configuration stops nobody. With the other choice the browser goes
+straight to Epistola, as before this amendment.
+
+1. **The form has a page in the app**, `/apps/epistola/form/{connection}/{request}`.
+   It has to be a page load, because Nextcloud's content security policy must name
+   where the form comes from, and only the form's link says that: people may reach
+   Epistola at another address than Nextcloud does. Each load gets a fresh link, so
+   loading the page again works. It shows a form only to the person whose document
+   it is, as the return page does (point 4).
+2. **Epistola is asked each time** which addresses it allows (`ping`,
+   `details.formEmbedOrigins`). When this Nextcloud's is not among them, or Epistola
+   does not answer within five seconds, the page sends the browser on to the form.
+3. **That ping leaves out `X-EP-Node-Id`**, which the contract asks of every call. To
+   Epistola a ping with it means that the node is collecting again, and it is given
+   partitions. ADR 0013, points 4 and 5, says how results get lost that way.
+4. **The form tells the page how it ended**, and the page goes on to the return page,
+   which works as before. A message counts only when it comes from that frame, from
+   the form's own origin, and about this request.
+5. **A form that says nothing for eight seconds** may be blocked, or the browser may be
+   asking for permission to reach it. The page then offers the form as a page of its
+   own. It does not go there by itself.
+6. **The administrator hears what is missing** from the connection test, with the
+   exact address to allow.
+
+Consequences: with the form inside Nextcloud, starting a document costs Epistola
+three small requests more, also while it does not allow the address. Connections
+from before the choice get the default, and notice nothing until somebody allows
+the address in Epistola. Both addresses must be https, which Epistola
+enforces.

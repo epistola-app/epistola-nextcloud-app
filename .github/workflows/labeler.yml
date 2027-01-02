@@ -1,10 +1,8 @@
 name: Label pull requests
 
-# pull_request_target runs this workflow's own copy from main, never the pull
-# request's, so it may hold a token that writes labels. It must never check out
-# or run the pull request's code.
+# Not pull_request_target: GitHub blocks it on public repositories by default.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -12,6 +10,8 @@ permissions:
 
 jobs:
   label:
+    # The token of a pull request from a fork is read-only, so it cannot set labels.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

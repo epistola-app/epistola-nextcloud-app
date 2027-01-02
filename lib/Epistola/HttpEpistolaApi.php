@@ -179,9 +179,6 @@ final class HttpEpistolaApi implements EpistolaApi {
 	}
 
 	public function formEmbedOrigins(): ?array {
-		// Without our node id. Epistola takes a ping that has one for a node that is
-		// collecting again and gives it partitions, outside the rules that keep
-		// results from getting lost then (ADR 0013).
 		$body = $this->json($this->request('POST', $this->connection->apiBase() . '/ping', [
 			'headers' => ['Content-Type' => self::JSON],
 			'body' => '{}',
@@ -270,7 +267,6 @@ final class HttpEpistolaApi implements EpistolaApi {
 
 	/** @param array<string, mixed> $options */
 	private function send(string $method, string $path, #[\SensitiveParameter] array $options = []): IResponse {
-		$options['headers'] = ($options['headers'] ?? []) + ['X-EP-Node-Id' => $this->nodeId ?? $this->identity->nodeId()];
 		return $this->request($method, $this->connection->apiBase() . '/tenants/' . rawurlencode($this->connection->tenant) . $path, $options);
 	}
 
@@ -280,6 +276,7 @@ final class HttpEpistolaApi implements EpistolaApi {
 			'Authorization' => 'ApiKey ' . $this->connection->apiKey(),
 			'Accept' => self::JSON . ', ' . self::PROBLEM,
 			'User-Agent' => $this->identity->userAgent(),
+			'X-EP-Node-Id' => $this->nodeId ?? $this->identity->nodeId(),
 		];
 		$options['timeout'] ??= self::TIMEOUT_SECONDS;
 		$options['http_errors'] = false;

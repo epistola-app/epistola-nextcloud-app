@@ -90,10 +90,12 @@ straight to Epistola, as before this amendment.
 2. **Epistola is asked each time** which addresses it allows (`ping`,
    `details.formEmbedOrigins`). When this Nextcloud's is not among them, or Epistola
    does not answer within five seconds, the page sends the browser on to the form.
-3. **That ping leaves out `X-EP-Node-Id`**, which the contract asks of every call. To
-   Epistola a ping with it means that the node is collecting again, and it is given
-   partitions. ADR 0013, points 4 and 5, says how results get lost that way.
-   Once epistola-suite#1752 is fixed, the header can be sent again.
+3. **That ping carries `X-EP-Node-Id`**, as the contract asks of every call, so that
+   Epistola knows each server that opens forms. This counts on epistola-suite#1752: a
+   ping must not give partitions to a server that does not collect. A Suite without
+   that fix, 2.2.2 included, does give them, which goes past the rules of ADR 0013,
+   points 4 and 5. With one server that changes nothing. With several it can delay a
+   result, or lose one through epistola-suite#1610.
 4. **The form tells the page how it ended**, and the page goes on to the return page,
    which works as before. A message counts only when it comes from that frame, from
    the form's own origin, and about this request.

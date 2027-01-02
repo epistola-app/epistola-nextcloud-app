@@ -93,6 +93,7 @@ straight to Epistola, as before this amendment.
 3. **That ping leaves out `X-EP-Node-Id`**, which the contract asks of every call. To
    Epistola a ping with it means that the node is collecting again, and it is given
    partitions. ADR 0013, points 4 and 5, says how results get lost that way.
+   Once epistola-suite#1752 is fixed, the header can be sent again.
 4. **The form tells the page how it ended**, and the page goes on to the return page,
    which works as before. A message counts only when it comes from that frame, from
    the form's own origin, and about this request.
